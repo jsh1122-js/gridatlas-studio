@@ -33,3 +33,7 @@
 .gs-split>.gs-header{grid-area:head}.gs-split>.gs-caption{grid-area:caption}.gs-split>.gs-tabs{grid-area:tabs}
 .gs-split>.gs-yardbox{grid-area:yard;padding-right:6px}.gs-split>.gs-main{grid-area:diagram;padding-left:8px}
 .gs-split>.gs-references{grid-area:refs}.gs-split.gs-redundancy-view>.gs-main{grid-column:1/-1;padding-left:15px}
+
+.gs-plan-view{order:4;min-width:0;box-sizing:border-box;padding:4px clamp(10px,1.3vw,18px) 12px}
+.gs-school.gs-project-view{display:flex}
+.gs-school.gs-project-view>.gs-plan-view{width:100%}

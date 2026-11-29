@@ -32,7 +32,23 @@
         circuits:number(row.circuits,'拟接入回数',10000,true,1),
         existingCircuits:row.existingCircuits==null?null:number(row.existingCircuits,'已知出线回数',10000,true)};
     });
-    return {version:1,station,links};
+    const result={version:1,station,links};
+    if(raw.assumptions!=null){
+      const a=raw.assumptions;
+      if(typeof a!=='object'||Array.isArray(a))throw Error('请检查场址演示参数。');
+      const values={};
+      for(const k of ['loadMW','circuitMW','powerFactor','terminalA','terminalB']){
+        if(!Object.hasOwn(a,k))continue;
+        values[k]=number(a[k],'场址演示参数',k==='powerFactor'?1:1e9);
+        if((k==='loadMW'||k==='powerFactor')&&values[k]<=0)throw Error('教学负荷和功率因数必须大于零。');
+      }
+      if(Object.hasOwn(a,'assumeIndependent')){
+        if(typeof a.assumeIndependent!=='boolean')throw Error('请检查路径独立性假设。');
+        values.assumeIndependent=a.assumeIndependent;
+      }
+      if(Object.keys(values).length)result.assumptions=values;
+    }
+    return result;
   }
   function describe(project) {
     const plan=project.gridConnection?clean(project.gridConnection):defaults(),location=project.location;
@@ -64,6 +80,7 @@
     host.classList.add('gc-panel');
     host.innerHTML=`
       <header><h2>外电接入方案</h2><p data-gc-summary></p></header>
+      <a class="gc-tour-entry" href="#twin/substation/plan" data-gc-tour>沿本方案巡视供电路径</a>
       <section><h3>园区自建变电站</h3><p data-gc-site></p>
         <form id="gc-spec" class="gc-fields">
           <label><span>高压侧（kV）</span><input name="highKV" type="number" min="0.001" max="2000" step="any" list="gc-volts" required></label>
@@ -107,7 +124,12 @@
     const stationSelect=fieldOf(add,'stationId');
     let project,plan,available=null,contextKey='',planKey='',candidatesKey='',candidate=null;
     function save(next,message) {
-      const checked=clean(next);onChange?.(checked);
+      const checked=clean(next);
+      const topology=p=>JSON.stringify([p.station,p.links.map(r=>[r.id,r.circuits])]);
+      if(checked.assumptions?.assumeIndependent&&topology(checked)!==topology(plan)){
+        delete checked.assumptions.assumeIndependent;
+      }
+      onChange?.(checked);
       update({project:{...project,gridConnection:checked},stations:available});
       status.textContent=message;
     }

@@ -96,7 +96,7 @@
     try{
       if(navigator.share && matchMedia('(pointer:coarse)').matches){await navigator.share({title:'算电图研 · 数据中心数字孪生',url:shareUrl});return;}
       await navigator.clipboard.writeText(shareUrl);
-      notice('公开网址已复制，可直接发给别人。');
+      notice(shareUrl.endsWith('#twin/substation/plan')?'教学入口已复制。具体场址方案可通过导出项目 JSON 分享。':'公开网址已复制，可直接发给别人。');
     }catch(err){
       if(err.name==='AbortError')return;
       showDialog('分享网址','<label class="dlg-field">公开网站<input readonly value="'+shareUrl+'"></label>');
@@ -153,6 +153,10 @@
     const p=current(),moved=p.location.lat!==next.lat||p.location.lon!==next.lon;
     if(moved&&p.gridConnection?.links?.length){
       p.gridConnection={...p.gridConnection,links:[]};
+      if(p.gridConnection.assumptions){
+        p.gridConnection.assumptions={...p.gridConnection.assumptions};
+        delete p.gridConnection.assumptions.assumeIndependent;
+      }
       notice('已保留自建站规格，请为新场址选择接入站。');
     }
     p.location=next;
@@ -241,7 +245,8 @@
     const direct=/^equipment\/([a-z0-9:-]+(?:\/[a-zA-Z0-9_-]+)?)$/.exec(hash);
     const intoAidcLayout=hash==='aidc/layout',intoAidcList=/^aidc\/scene(?:\/([a-z0-9-]+))?$/.exec(hash);
     const intoCabinets=/^twin\/cabinets(?:\/([a-z0-9-]+))?$/.exec(hash);
-    const intoGrid=hash==='twin/grid',intoSchool=hash==='twin/substation';
+    const editConnections=hash==='twin/grid/connections',intoGrid=hash==='twin/grid'||editConnections;
+    const planLesson=hash==='twin/substation/plan',intoSchool=hash==='twin/substation'||planLesson;
     const intoRack=hash==='twin/rack';
     const intoTour=hash==='twin/tour';
     const intoCooling=/^twin\/cooling-tour(?:\/([1-9]\d*))?$/.exec(hash);
@@ -273,7 +278,7 @@
       }});
       if(!wasInspecting||entryRevision!==current().updatedAt)twin.update(current());
       if(!wasInspecting&&intoGrid)twin.openGrid();
-      if(!wasInspecting&&intoSchool)twin.openSchool();
+      if(!wasInspecting&&intoSchool)twin.openSchool(planLesson);
       if(!wasInspecting&&intoRack)twin.openRack();
       if(!wasInspecting&&intoDevice)twin.observe(intoDevice[1]);
       if(!wasInspecting&&intoTour)twin.startPowerTour();
@@ -316,7 +321,7 @@
       else if(id==='energy')energyContext();
     }
     document.title=({twin:'算电数字孪生',equipment:'设备剖解',overview:'算电选址工作台',world:'全球基础设施地图',design:'方案设计',aidc:'AIDC 数据台',industry:'电力行业数据库',energy:'电价与政策资料',library:'方案库'})[id]+' · 算电图研';
-    if((intoGrid||intoSchool||intoRack||intoDevice||intoTour||intoCooling||intoGpu||intoLayout||intoCabinets)&&!wasInspecting)requestAnimationFrame(()=>document.querySelector('.tw-visual').scrollIntoView({block:'start'}));
+    if((intoGrid||intoSchool||intoRack||intoDevice||intoTour||intoCooling||intoGpu||intoLayout||intoCabinets)&&!wasInspecting)requestAnimationFrame(()=>document.querySelector(editConnections?'#tw-grid-connection':'.tw-visual').scrollIntoView({block:'start'}));
     else if(!fromRoom && !(wasInspecting && id==='twin'))scrollTo(0,0);
   }
   function goto(id) {if(location.hash==='#'+id)route();else location.hash=id;}

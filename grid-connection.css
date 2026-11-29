@@ -23,3 +23,6 @@
 .gc-panel article a{color:#9ddfd4;text-underline-offset:.15em}
 .gc-panel .gc-voltage{margin:0;color:#abbfc8;font-size:.81rem;line-height:1.5}
 .gc-panel .gc-voltage[data-gc-voltage=unlisted]{color:#f4c695}
+
+.gc-panel .gc-tour-entry{display:inline-flex;align-items:center;border:1px solid #4e897d;background:#1b4544;color:#c9f9ed;border-radius:6px;padding:.45rem .75rem;min-height:2.5rem;font-weight:600;font-size:.9rem;text-decoration:none}
+.gc-panel .gc-tour-entry:hover,.gc-panel .gc-tour-entry:focus-visible{background:#295a55;outline:2px solid #92e3cf}

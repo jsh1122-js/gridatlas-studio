@@ -460,20 +460,43 @@
       cabinetTarget=target||null;
       if(mode!=='cabinets')changeMode('cabinets');else renderCabinetRoom();
     }
-    let school=null,schoolKey='';
+    let school=null,schoolKey='',planSelected=false;
     function closeSchool(){
       school?.destroy();school=null;schoolKey='';
     }
     function showSchool(){
       if(location.hash!=='#twin/substation')location.hash='twin/substation';
-      else changeMode('school');
+      else openSchool(false);
+    }
+    function openSchool(plan=false){
+      planSelected=plan;
+      if(mode!=='school')changeMode('school');
+      else school?.showPlan(plan);
     }
     function renderSchool(){
       const scheme=GridConnection.describe(project);
       const context={stationLabel:station?(station.name||'未标注站名的变电站'):'',voltage:station?.voltage||'',
-        stationSource:station?.source==='manual'?'手动录入':'公开地图',projectStation:scheme.configured?scheme.station:null};
+        stationSource:station?.source==='manual'?'手动录入':'公开地图',projectStation:scheme.configured?scheme.station:null,
+        plan:{projectId:project.id,siteLabel:project.location.label,station:scheme.station,loadMW:project.config.it,
+          assumptions:project.gridConnection?.assumptions||{},
+          links:scheme.links.map(({id,name,circuits,distanceKm,voltageStatus})=>({id,name:name||'变电站 · '+id,circuits,distanceKm,voltageStatus}))}};
       const key=JSON.stringify(context);
-      if(!school)school=GridSchool.mount($('school'),{onClose:()=>{location.hash='twin/grid';}});
+      if(!school)school=GridSchool.mount($('school'),{
+        initialTab:planSelected?'plan':'flow',
+        onClose:()=>{location.hash='twin/grid';},onEditPlan:()=>{location.hash='twin/grid/connections';},
+        onSavePlan:settings=>{
+          const plan=project.gridConnection;
+          if(!plan?.links.length)return;
+          const defaults=GridPlanEngine.defaults({loadMW:project.config.it});
+          const assumptions=Object.fromEntries(Object.entries(settings).filter(([k,v])=>Object.hasOwn(defaults,k)&&v!==defaults[k]));
+          onGridPlan({...plan,assumptions});
+        },
+        onTabChange:tab=>{
+          planSelected=tab==='plan';
+          const path=planSelected?'#twin/substation/plan':'#twin/substation';
+          if(location.hash!==path)history.replaceState(history.state,'',path);
+        }
+      });
       if(key!==schoolKey){school.update(context);schoolKey=key;}
     }
     $('school-open').onclick=showSchool;
@@ -529,7 +552,7 @@
           if(!gpuPanel.hidden)forgetGpu();
         }
         if(observing&&!keepObservation)clearObservation();
-        if((mode==='cabinets'&&location.hash.startsWith('#twin/cabinets'))||(mode==='school'&&location.hash==='#twin/substation')){
+        if((mode==='cabinets'&&location.hash.startsWith('#twin/cabinets'))||(mode==='school'&&['#twin/substation','#twin/substation/plan'].includes(location.hash))){
           const hash=nextMode==='territory'?'#twin/grid':'#twin';
           history.replaceState(history.state,'',hash);
         }
@@ -642,10 +665,10 @@
     });
     let beforeInspection;
     return {
-      observe,openLayout,openCabinets,openSchool:()=>changeMode('school'),leaveStudyView(){if(mode==='cabinets'||mode==='school')changeMode('campus');},showGpu,openGrid:()=>changeMode('territory'),startPowerTour:()=>startTour('power',null),
+      observe,openLayout,openCabinets,openSchool,leaveStudyView(){if(mode==='cabinets'||mode==='school')changeMode('campus');},showGpu,openGrid:()=>changeMode('territory'),startPowerTour:()=>startTour('power',null),
       startCoolingTour:unit=>unit===null?chooseCoolingOrigin():startTour('cooling',unit),
       getShareHash(){
-        if(mode==='school')return '#twin/substation';
+        if(mode==='school')return planSelected?'#twin/substation/plan':'#twin/substation';
         if(mode==='cabinets')return '#twin/cabinets'+(cabinetTarget?'/'+cabinetTarget:'');
         if(mode==='territory')return '#twin/grid';
         if(gpuTarget){

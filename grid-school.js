@@ -155,22 +155,24 @@
     ['施耐德电气 · UPS 供电系统配置（WP47）','https://download.se.com/files?p_Doc_Ref=SPD_WP47_EN']
   ];
   function mount(host,options={}){
-    let context={},tab='flow',path='regional',direction='down',part='transformer',layout='independent',fault='normal';
+    let context={},tab=options.initialTab==='plan'?'plan':'flow',path='regional',direction='down',part='transformer',layout='independent',fault='normal';
     let loadMW=40,capA=40,capB=40,yard=null,destroyed=false,narrow=false;
+    let planContext=null,lesson=null;
+    const planHost=node('section','','gs-plan-view');
     const root=node('section','','gs-school');root.setAttribute('aria-label','变电站原理教学');
     const header=node('header','','gs-header'),heading=node('div');heading.append(node('h3','变电站是怎样供电的'),node('p','750 / 330 kV 教学模型 · 交流输电与数据中心接入'));
     header.append(heading);
     if(options.onClose)header.append(button('gsAction','close','返回区域电网'));
     const caption=node('p','','gs-caption'),tabs=node('div','','gs-tabs');
     tabs.setAttribute('aria-label','教学主题');tabs.setAttribute('role','group');
-    for(const [k,name] of [['flow','电压与接入'],['bay','间隔与一二次'],['redundancy','双路与 2N']])tabs.append(button('gsTab',k,name));
+    for(const [k,name] of [['flow','电压与接入'],['bay','间隔与一二次'],['redundancy','双路与 2N'],['plan','我的场址接入']])tabs.append(button('gsTab',k,name));
     const main=node('section','','gs-main'),diagram=node('div','','gs-diagrams'),detail=node('div','','gs-detail'),yardBox=node('section','','gs-yardbox');
     detail.setAttribute('aria-live','polite');detail.setAttribute('aria-atomic','true');
     const yardHost=node('div');yardHost.dataset.schoolYard='';yardBox.append(yardHost);
     const references=node('details','','gs-references');references.append(node('summary','教学依据与范围'));
     references.append(node('p','图中设备配置、潮流方向及 A/B 路径均为教学设定。实际变电站主接线、设备台数和用户接入方案以批准图纸为准。'));
     for(const [s,href] of sources){const a=node('a',s);a.href=href;a.target='_blank';a.rel='noopener';references.append(a);}
-    main.append(diagram,detail);root.append(header,caption,tabs,main,yardBox,references);
+    main.append(diagram,detail);root.append(header,caption,tabs,main,yardBox,planHost,references);
     host.append(root);
     function picked(k,fromYard=false){
       if(!parts[k])return;
@@ -236,6 +238,18 @@
       caption.textContent=context.stationLabel?'所选站点 · '+context.stationLabel+(context.voltage?' · '+(context.stationSource||'公开地图')+' '+context.voltage:'')+'。下图采用通用示例。':'下图采用 750/330 kV 通用示例。';
       root.classList.toggle('gs-redundancy-view',tab==='redundancy');
       diagram.replaceChildren();
+      const planned=tab==='plan';
+      main.hidden=planned;planHost.hidden=!planned;caption.hidden=planned;
+      root.classList.toggle('gs-project-view',planned);
+      if(planned){
+        yard?.destroy();yard=null;yardBox.hidden=true;
+        if(planContext){
+          if(!lesson)lesson=GridPlanLesson.mount(planHost,{onEdit:options.onEditPlan,onSave:options.onSavePlan});
+          lesson.update(planContext);
+        }
+        return;
+      }
+      if(lesson){lesson.destroy();lesson=null;}
       if(tab==='flow')showFlow();else if(tab==='bay')showBay();else showRedundancy();
       yardBox.hidden=tab==='redundancy';ensureYard();renderDetail();
       if(yard&&!yardBox.hidden)yard.resize?.();
@@ -252,7 +266,7 @@
       }
       if(data.gsPart){picked(data.gsPart);return;}
       if(data.gsTab){
-        tab=data.gsTab;
+        tab=data.gsTab;options.onTabChange?.(tab);
         if(tab==='bay'&&!bayKeys.has(part))part='breaker';
         if(tab==='flow'&&bayKeys.has(part))part='transformer';
       } else if(data.gsDirection){
@@ -276,13 +290,17 @@
     function update(next={}){
       const label=String(next.stationLabel||''),voltage=String(next.voltage||''),spec=next.projectStation||null;
       const source=String(next.stationSource||'公开地图');
-      const signature=JSON.stringify([label,voltage,spec?.highKV,spec?.lowKV,source]);
+      planContext=next.plan||null;
+      const signature=JSON.stringify([label,voltage,spec?.highKV,spec?.lowKV,source,planContext]);
       if(signature===context.signature)return;
       context={stationLabel:label,voltage,projectStation:spec,stationSource:source,signature};
       if(path==='project'&&!projectPath(spec))path='regional';
       render();
     }
-    return {update,destroy(){destroyed=true;ro.disconnect();yard?.destroy();root.remove();}};
+    return {update,showPlan(open){
+      const next=open?'plan':(tab==='plan'?'flow':tab);
+      if(tab!==next){tab=next;render();}
+    },destroy(){destroyed=true;ro.disconnect();lesson?.destroy();yard?.destroy();root.remove();}};
   }
   window.GridSchool=Object.freeze({mount,capacity});
 })();

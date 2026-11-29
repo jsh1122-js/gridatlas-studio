@@ -1,0 +1,390 @@
+/* Local design coordinates. The camera, flow markers and hit targets use the same conductors. */
+(() => {
+  'use strict';
+  const lanes=['A','B'],tones={A:'#edb16a',B:'#60d3cb'},inactive='#78818e';
+  const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const lerp3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
+  const sep=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  const num=v=>Number.isFinite(v)?v.toLocaleString('zh-CN',{maximumFractionDigits:2}):'—';
+  const pointId=d=>d?[d.kind,d.lane,d.linkId||'',d.index||0].join('|'):'';
+  const target=(kind,lane,d)=>d?{kind,lane,...(kind==='circuit'?{linkId:d.linkId}:{}),index:d.index}:null;
+  const label=(d,kind)=>d?.label||(kind==='circuit'?'拟建回路 ':'自建主变 T')+(d?.index||'');
+  const palette=new Map();
+  function shade(hex,f){
+    const key=hex+f;if(palette.has(key))return palette.get(key);
+    const n=parseInt(hex.slice(1),16),out='#'+[n>>16,n>>8&255,n&255].map(c=>Math.min(255,Math.round(c*f)).toString(16).padStart(2,'0')).join('');
+    palette.set(key,out);return out;
+  }
+  function makePath(vertices){
+    const lengths=[],cum=[0];
+    for(let i=1;i<vertices.length;i++){const d=sep(vertices[i],vertices[i-1]);lengths.push(d);cum.push(cum[i-1]+d);}
+    const length=cum.at(-1);
+    return {vertices,length,at(t){
+      const d=clamp(t,0,1)*length;let i=1;
+      while(i<cum.length-1&&cum[i]<d)i++;
+      return lerp3(vertices[i-1],vertices[i],lengths[i-1]?(d-cum[i-1])/lengths[i-1]:0);
+    }};
+  }
+  function design(model){
+    const faces=[],lines=[],runs=[],pins=[],anchors={},trip={},groups=new Map((model.groups||[]).map(s=>[s.id,s]));
+    const face=(pts,tint,pick=null,ground=false)=>faces.push({pts,tint,pick,ground});
+    const edge=(a,b,color,width,pick=null,dash=false)=>lines.push({a,b,color,width,pick,dash});
+    function box(x,y,z,w,h,d,tint,pick=null,ground=false){
+      const pts=[];for(let j=0;j<2;j++)for(const [dx,dz] of [[-1,-1],[1,-1],[1,1],[-1,1]])pts.push([x+dx*w/2,y+j*h,z+dz*d/2]);
+      // All possible orbit angles expose at most two vertical surfaces.
+      const walls=[[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[7,6,5,4]];
+      walls.forEach((ii,i)=>face(ii.map(k=>pts[k]),shade(tint,[.62,.78,.86,.69,1.13][i]),pick,ground));
+    }
+    function cylinder(x,y,z,r,h,color,pick){
+      const n=8,lo=[],hi=[];
+      for(let i=0;i<n;i++){const t=i*Math.PI*2/n;lo.push([x+r*Math.cos(t),y,z+r*Math.sin(t)]);hi.push([x+r*Math.cos(t),y+h,z+r*Math.sin(t)]);}
+      for(let i=0;i<n;i++){const j=(i+1)%n;face([lo[i],lo[j],hi[j],hi[i]],shade(color,.77+.18*Math.sin(i*Math.PI*2/n+.7)),pick);}
+      face(hi,shade(color,1.1),pick);
+    }
+    function linePath(points,color,width,pick,dash=false){
+      for(let i=1;i<points.length;i++)edge(points[i-1],points[i],color,width,pick,dash);
+    }
+    function wire(points,pick,lane,on,colorOverride){
+      const path=makePath(points),color=on?(colorOverride||tones[lane]):inactive;
+      linePath(points,color,on?.16:.12,pick,!on);
+      if(on)runs.push({path,color});
+      return path;
+    }
+    function pad(x,z,w,d){box(x,-.25,z,w,.23,d,'#415a63',null,true);}
+    function post(x,z,top,d,mark){
+      box(x,0,z,.75,.18,.75,'#77929a',d);edge([x,.18,z],[x,top,z],mark,.19,d);
+    }
+    function porcelain(x,y,z,h,d){
+      cylinder(x,y,z,.13,h,'#6a9692',d);
+      for(let i=0;i<4;i++)cylinder(x,y+h*(.18+i*.2),z,.22,.105,'#a2c9bd',d);
+    }
+    const rep={};
+    for(const lane of lanes){
+      const r=model.routes?.[lane]||{};
+      rep[lane]={r,d:target('circuit',lane,r.circuit),t:target('transformer',lane,r.transformer),
+        ad:r.circuitOn===false&&r.activeCircuit&&!(r.activeCircuit.linkId===r.circuit?.linkId&&r.activeCircuit.index===r.circuit?.index)?target('circuit',lane,r.activeCircuit):null,
+        at:r.transformerOn===false&&r.activeTransformer&&r.activeTransformer.index!==r.transformer?.index?target('transformer',lane,r.activeTransformer):null};
+    }
+    const seen=new Map();
+    for(const lane of lanes){for(const d of [rep[lane].d,rep[lane].ad].filter(Boolean)){if(!seen.has(d.linkId))seen.set(d.linkId,new Set());seen.get(d.linkId).add(lane);}}
+    const sourceZ=new Map(),sourceOrder=[...seen].sort((a,b)=>Number(a[1].has('B'))-Number(b[1].has('B')));
+    sourceOrder.forEach(([id],i)=>sourceZ.set(id,sourceOrder.length===1?0:(i/(sourceOrder.length-1)-.5)*12));
+    pad(1,0,51,22);pad(.3,0,15,17);pad(18,0,13.5,16);
+    for(let x=-24;x<=26;x+=2)edge([x,.025,-10.8],[x,.025,10.8],'#395960',.025);
+    for(let z=-10;z<=10;z+=2)edge([-24.4,.025,z],[26.4,.025,z],'#395960',.025);
+    // Individual source portals only indicate a planned connection endpoint.
+    for(const [id,z] of sourceZ){
+      const related=[...seen.get(id)],single=related[0];
+      const d=[rep[single].d,rep[single].ad].find(q=>q?.linkId===id),steel='#8ca2ad';
+      pad(-20.8,z,3.2,3.2);
+      for(const off of [-1.25,1.25]){
+        post(-20.8,z+off,4.15,d,steel);post(-21.2,z+off,4.15,d,steel);
+        for(let y=.5;y<3.8;y+=.85)edge([-21.2,y,z+off],[-20.8,y+.61,z+off],steel,.07,d);
+      }
+      for(const x of [-21.2,-20.8])edge([x,4.15,z-1.44],[x,4.15,z+1.44],steel,.15,d);
+      for(const offset of [-.67,.67])porcelain(-20.8,3.23,z+offset,.82,d);
+      const names=groups.get(id)?.name||'规划源端';
+      pins.push({p:[-21.1,4.65,z],text:names,short:related.join('/')+' 源端',d,score:4,on:true});
+    }
+    function transformer(x,z,d,on){
+      const base=on?'#789591':'#697682',metal=on?'#9ab8b1':'#7b8590';
+      pad(x,z,4,3.3);box(x,.1,z,3.05,.21,2.25,'#55626d',d);
+      box(x,.31,z,2.55,1.73,1.75,base,d);box(x,2.03,z,2.65,.14,1.86,metal,d);
+      for(const side of [-1,1])for(let i=0;i<8;i++)
+        box(x-1.05+i*.3,.65,z+side*.99,.12,1.16,.34,metal,d);
+      for(const dx of [-.8,.8])for(const dz of [-.35,.35])porcelain(x+dx,2.17,z+dz,.63,d);
+      box(x,2.17,z,.45,.31,1.15,base,d);
+      return [[x-.8,2.80,z-.35],[x+.8,2.8,z-.35]];
+    }
+    function switchgear(x,z,d){
+      pad(x,z,1.8,1.7);box(x,.08,z,1.45,2.25,1.28,'#8c9da5',d);
+      box(x,1.52,z+.655,.76,.38,.05,'#26424c',d);
+      box(x+.42,.62,z+.655,.07,.32,.06,'#c2cdd0',d);
+    }
+    function rack(x,z,d){
+      box(x,.1,z,1.48,2.55,1.68,'#49616e',d);
+      box(x,.22,z+.85,1.28,2.26,.07,'#223541',d);
+      for(let i=0;i<6;i++){box(x,.4+i*.32,z+.9,1.06,.17,.05,'#3d5562',d);box(x-.33,.44+i*.32,z+.934,.16,.055,.03,'#75c1ac',d);}
+    }
+    function airSpan(a,b){
+      const pts=[];for(let i=0;i<=12;i++){const f=i/12,p=lerp3(a,b,f);p[1]-=.89*Math.sin(Math.PI*f);pts.push(p);}return pts;
+    }
+    // One cutaway hall holds a dual-input rack bank; each route terminates at its own rack inlet.
+    box(16.9,.05,-6.85,15.2,2.55,.22,'#627c88');
+    for(const x of [9.4,16.9,24.4]){
+      box(x,0,-6.85,.24,3.65,.26,'#8ba1aa');box(x,0,6.85,.24,3.65,.26,'#8ba1aa');
+      edge([x,3.65,-6.85],[x,3.65,6.85],'#78929b',.10);
+    }
+    edge([9.4,3.65,-6.85],[24.4,3.65,-6.85],'#92a7ad',.22);
+    for(let i=0;i<4;i++)rack(16.2+i*2.05,0,{kind:'room',lane:model.lane==='B'?'B':'A'});
+    // Keep the two route branches on opposite sides of the same conceptual site.
+    for(const lane of lanes){
+      const {r,d,t,ad,at}=rep[lane],sign=lane==='A'?-1:1,z=sign*4;
+      const end={kind:'room',lane},capacity=Number(r.capacityMW)||0,serving=Number(r.servedMW)>0;
+      const feed=pick=>[-20.8,3.23,(sourceZ.get(pick.linkId)||0)+sign*.67];
+      const tx=dv=>dv===at&&at?-.8:1.4,tz=dv=>z+(dv===at&&at?sign*2.85:0);
+      const visibleCircuits=[d,ad].filter(Boolean),visibleUnits=[t,at].filter(Boolean);
+      const linesById=new Map(),unitsById=new Map();
+      for(const c of visibleCircuits){
+        const alt=c===ad,cz=z+(alt?sign*1.65:0),online=alt||r.circuitOn!==false;
+        const intake=[-5.85,2.37,cz],from=feed(c),tip=[-8.3,3.02,cz];
+        switchgear(-5.85,cz,c);post(tip[0],cz,tip[1]-.52,c,'#8ca1a5');porcelain(tip[0],tip[1]-.52,cz,.52,c);
+        const pts=airSpan(from,tip).concat([[-6.72,3.02,cz],intake,[-5.85,2.65,cz],[-4.3,2.65,cz],[-4.3,2.65,z]]);
+        linesById.set(pointId(c),pts);wire(pts,c,lane,online&&capacity>0,serving?null:shade(tones[lane],.72));
+        anchors[pointId(c)]=pts[7];pins.push({p:pts[7],text:lane+' · 回 '+c.index,short:lane+' 回'+c.index,d:c,score:6,on:online});
+      }
+      for(const u of visibleUnits){
+        const online=u===at||r.transformerOn!==false,x=tx(u),zz=tz(u),[hv,lv]=transformer(x,zz,u,online);
+        const h=[[-4.3,2.65,z],[-2.7,2.65,z],[-2.7,2.65,zz-.35],[hv[0],2.65,zz-.35],hv];
+        const cross=[hv,[hv[0],1.75,zz-.35],[lv[0],1.75,zz-.35],lv];
+        const low=[lv,[4.7,lv[1],zz-.35],[4.7,1.7,zz-.35],[4.7,1.7,z],[6.9,1.7,z],[6.9,2.18,z],[10.7,2.18,z]];
+        wire(h,u,lane,online&&capacity>0);linePath(cross,online?tones[lane]:inactive,.10,u,true);wire(low,u,lane,online&&capacity>0);
+        unitsById.set(pointId(u),{h,cross,low});anchors[pointId(u)]=[x,2.9,zz];
+        pins.push({p:[x,3.0,zz],text:lane+' · T'+u.index,short:'T'+u.index,d:u,score:7,on:online});
+      }
+      switchgear(11.15,z,end);
+      const railZ=sign*1.92,inletZ=sign*.855;
+      const hall=[[10.7,2.18,z],[11.15,2.18,z],[11.15,2.42,z],[12.0,2.42,z],[12.0,3.28,railZ],[16.2,3.28,railZ],[16.2,3.28,inletZ],[16.2,2.08,inletZ]];
+      wire(hall,end,lane,capacity>0);
+      const bus=hall[5];linePath([bus,[22.35,bus[1],bus[2]]],capacity>0?tones[lane]:inactive,.14,end,capacity<=0);
+      for(let i=0;i<4;i++){
+        const x=16.2+i*2.05;
+        box(x,1.96,inletZ,.28,.22,.11,capacity>0?tones[lane]:inactive,end);
+        if(i)linePath([[x,3.28,railZ],[x,3.28,inletZ],[x,2.08,inletZ]],capacity>0?tones[lane]:inactive,.11,end,capacity<=0);
+      }
+      for(const x of [13.6,22.6])post(x,railZ,3.15,end,'#68818a');
+      anchors[pointId(end)]=[14.4,2.64,railZ];pins.push({p:[11.15,2.55,z],text:'机房 '+lane+' 路',short:'机房 '+lane,d:end,score:6,on:capacity>0});
+      const chosenCircuit=ad||(r.circuitOn!==false?d:null),chosenTx=at||(r.transformerOn!==false?t:null);
+      const inPts=chosenCircuit?linesById.get(pointId(chosenCircuit)):[],unit=chosenTx?unitsById.get(pointId(chosenTx)):null;
+      const sections=[];if(inPts?.length){sections.push({key:'source',path:makePath(inPts.slice(0,2))},{key:'circuit',path:makePath(inPts.slice(1))});}
+      if(unit&&sections.length){sections.push({key:'transformer',path:makePath(unit.h.concat(unit.cross.slice(1)))},{key:'distribution',path:makePath(unit.low)});}
+      if(unit&&sections.length)sections.push({key:'hall',path:makePath(hall)});
+      trip[lane]={sections,circuit:chosenCircuit,transformer:chosenTx,source:groups.get(chosenCircuit?.linkId),capacity,serving,servedMW:r.servedMW};
+    }
+    return {faces,lines,runs,pins,anchors,trip};
+  }
+  const tag=(name,cls,txt)=>{const e=document.createElement(name);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
+  const duration={source:2000,circuit:3650,transformer:3000,distribution:2850,hall:2400};
+  function mount(host,callbacks={}){
+    const root=tag('section','gps-scene'),view=tag('div','gps-view'),canvas=tag('canvas'),legend=tag('div','gps-legend');
+    root.setAttribute('aria-label','场址供电方案三维巡视');canvas.tabIndex=0;canvas.setAttribute('aria-label','拟建供电线路三维视图，拖动旋转，滚轮缩放，点选回路或主变');
+    for(const [text,tone] of [['A 路',tones.A],['B 路',tones.B],['退出或无通路',inactive]]){
+      const item=tag('span','',text);item.style.setProperty('--g',tone);legend.append(item);
+    }
+    const bar=tag('div','gps-controls'),caption=tag('div','gps-caption'),title=tag('strong'),text=tag('span'),progressBar=tag('div','gps-progress'),amount=tag('i');
+    caption.setAttribute('aria-live','polite');caption.setAttribute('aria-atomic','true');caption.append(title,text);
+    const button=(name,style)=>{const b=tag('button',style,name);b.type='button';bar.append(b);return b;};
+    const toggle=button('跟随线路','gps-play'),home=button('全景'),back=button('从头巡视');toggle.dataset.gpsPlay='';home.dataset.gpsHome='';back.dataset.gpsReset='';
+    bar.append(tag('span','gps-scope','拟建接线示意 · 空间布局不按地理比例'));progressBar.append(amount);
+    view.append(canvas,legend);root.append(view,progressBar,bar,caption);host.append(root);
+    const ctx=canvas.getContext('2d'),prefs=matchMedia('(prefers-reduced-motion: reduce)');
+    let model=null,world=null,signature='',contextKey='',lane='A',selected='',pins=[],dead=false,raf=0,previous=0,clock=0,elapsed=0,playing=false;
+    let mode='overview',look=[0,.9,0],zoom=1,yaw=.32,pitch=.58,desired=[0,.9,0],desiredZoom=1,stepKey='',lastCaption='',sum=0;
+    let pointerStart=null,activePointers=new Map(),pinch=null,swallowed=false,w=1,h=1,pixel=1,hitList=[],lastProgress=-1;
+    const schedule=()=>{if(!dead&&!raf&&world)raf=requestAnimationFrame(frame);};
+    const activeTrip=()=>world?.trip[lane];
+    const steps=()=>activeTrip()?.sections||[];
+    const total=()=>steps().reduce((n,s)=>n+duration[s.key],0);
+    function current(){
+      let left=elapsed;const list=steps();
+      for(const s of list){if(left<duration[s.key]||s===list.at(-1))return {s,t:clamp(left/duration[s.key],0,1)};left-=duration[s.key];}
+      return null;
+    }
+    function say(key,heading,body,force=false){
+      const sig=[key,heading,body,playing].join('|');if(!force&&sig===lastCaption)return;
+      lastCaption=sig;root.dataset.gpsStep=key;title.textContent=heading;text.textContent=body;
+      callbacks.onStep?.({key,title:heading,text:body,progress:sum?elapsed/sum:0,playing});
+    }
+    function powerText(r){return '当前可带 '+num(r?.capacityMW)+' MW，分担 '+num(r?.servedMW)+' MW。';}
+    function words(key){
+      const plan=activeTrip(),r=model.routes[lane],source=plan.source?.name||'方案源端';
+      const circuit=plan.circuit?'回 '+plan.circuit.index:'拟建回路';
+      if(key==='source')return [source,'从方案的 '+lane+' 路'+circuit+' 出发，前往'+(model.siteLabel||'所选场址')+'。'];
+      if(key==='circuit')return [lane+' 路 · '+circuit,'镜头正沿画出的拟建回路前进。'+(Number.isFinite(plan.source?.distanceKm)?'源端与场址的直线距离约 '+num(plan.source.distanceKm)+' km。':'')];
+      if(key==='transformer')return ['自建主变 T'+plan.transformer?.index,'这台自建主变把进线电压变到园区配电侧，随后沿 '+lane+' 路向机房送电。'];
+      if(key==='distribution')return [lane+' 路园区馈线','由自建站低压侧沿园区馈线，到达机房 '+lane+' 路配电柜。'];
+      return ['机房 '+lane+' 路','配电柜经本路母线送入双电源机柜的 '+lane+' 路输入端。'+powerText(r)];
+    }
+    function operatingText(){
+      if(!model)return '';const p=model.routes;
+      return 'A 路可带 '+num(p.A?.capacityMW)+' MW，B 路可带 '+num(p.B?.capacityMW)+' MW。';
+    }
+    function overviewText(){
+      if(!model)return;
+      const exits=[];for(const arm of lanes){const r=model.routes[arm];
+        if(r?.circuit&&r.circuitOn===false)exits.push(arm+' 路第 '+r.circuit.index+' 回已退出。');
+        if(r?.transformer&&r.transformerOn===false)exits.push('自建主变 T'+r.transformer.index+' 已退出。');
+      }
+      say('overview',(model.siteLabel||'所选场址')+' · 拟建供电回路',(exits.join('')||'选择 A 或 B 路以跟随拟建线路。')+operatingText());
+    }
+    function inspect(d){
+      const r=model.routes[d.lane]||{},key=pointId(d),a=world.anchors[key];
+      mode='inspect';if(a){desired=a;desiredZoom=w<550?2.55:2.15;}
+      let heading='',body='';
+      if(d.kind==='circuit'){heading=d.lane+' 路 · 拟建回路 '+d.index;body=(world.trip[d.lane]?.source?.id===d.linkId?world.trip[d.lane].source.name:(model.groups||[]).find(s=>s.id===d.linkId)?.name)||'方案源端';
+        body+='。'+(r.circuit?.linkId===d.linkId&&r.circuit?.index===d.index&&r.circuitOn===false?'这回拟建线路已退出。':'这回拟建线路接入园区自建站。');}
+      if(d.kind==='transformer'){heading='自建主变 T'+d.index;body=r.transformer?.index===d.index&&r.transformerOn===false?'该台自建主变已退出。':'该台自建主变分配至 '+d.lane+' 路。';}
+      if(d.kind==='room'){heading='机房 '+d.lane+' 路';body='园区馈线进入机房配电柜。';}
+      say('inspect',heading,body+' '+operatingText());schedule();
+    }
+    function setPlaying(v){
+      const changed=playing!==v;playing=v;toggle.setAttribute('aria-pressed',String(v));toggle.textContent=v?'暂停巡视':mode==='tour'&&elapsed>0&&elapsed<sum?'继续巡视':'跟随 '+lane+' 路';
+      root.dataset.gpsPlaying=String(v);if(changed)callbacks.onPlayChange?.(v);
+    }
+    function pause(){
+      if(!playing)return;setPlaying(false);if(mode==='tour'&&stepKey){const [t,b]=words(stepKey);say(stepKey,t,b);}
+    }
+    function reset(){
+      setPlaying(false);mode='overview';elapsed=0;stepKey='';lastProgress=-1;amount.style.width='0%';lookHome();setPlaying(false);overviewText();schedule();
+    }
+    function lookHome(){desired=[.5,1.4,0];desiredZoom=1;}
+    function defaultAngle(){yaw=w<550?.97:.40;pitch=w<550?.69:.58;}
+    function play(){
+      if(!model||!steps().length){if(model)say('blocked','当前回路无法开始','这一路还没有投入的拟建进线，可切换另一条路径或恢复设备。');return;}
+      if(mode!=='tour'||elapsed>=sum){elapsed=0;stepKey='';}
+      mode='tour';setPlaying(true);stepKey=current()?.s.key||'';if(stepKey){const [t,b]=words(stepKey);say(stepKey,t,b);}
+      previous=performance.now();schedule();
+    }
+    function pick(d){
+      if(!d)return;pause();lane=d.lane;selected=pointId(d);sum=total();elapsed=0;amount.style.width='0%';stepKey='';setPlaying(false);inspect(d);
+      root.dataset.gpsLane=lane;callbacks.onSelect?.(d);
+    }
+    function update(next){
+      if(!next?.routes)return;
+      const sig=JSON.stringify(next);if(sig===signature)return;
+      const oldLane=lane,oldSelection=selected,old=world;signature=sig;
+      const identity=JSON.stringify([next.projectId,next.siteLabel,next.station,(next.groups||[]).map(s=>[s.id,s.circuits])]);
+      const newContext=identity!==contextKey;contextKey=identity;
+      model=next;world=design(model);lane=next.lane==='B'?'B':'A';selected=pointId(next.selected);
+      root.dataset.gpsLane=lane;sum=total();
+      pins.forEach(item=>item.el.remove());
+      pins=world.pins.map(p=>{
+        const el=tag('button','gps-pin');el.type='button';el.dataset.gpsPick=p.d?.kind||'source';el.dataset.gpsLane=p.d?.lane||'';el.dataset.state=p.on?'on':'off';
+        el.setAttribute('aria-label',p.text);el.title=p.text;el.style.setProperty('--g',tones[p.d?.lane]||'#a6c3cb');el.onclick=()=>pick(p.d);el.hidden=true;view.append(el);
+        return {...p,el};
+      });
+      // Every recomputed plan starts from a stopped, internally consistent topology.
+      if(!old||oldLane!==lane||oldSelection!==selected||playing||mode==='tour'){elapsed=0;stepKey='';lastProgress=-1;amount.style.width='0%';}
+      setPlaying(false);toggle.disabled=!sum;back.disabled=!sum;
+      if(!newContext&&next.selected&&world.anchors[selected]&&(oldSelection!==selected||oldLane!==lane||mode==='inspect'))inspect(next.selected);
+      else {mode='overview';if(newContext){defaultAngle();look=[.5,1.4,0];zoom=1;}lookHome();overviewText();}
+      root.dataset.gpsReady='true';schedule();
+    }
+    function resize(){
+      const rect=view.getBoundingClientRect();if(rect.width<1||rect.height<1)return;
+      const wasNarrow=w<550;w=rect.width;h=rect.height;if(mode==='overview'&&wasNarrow!==(w<550))defaultAngle();pixel=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);schedule();
+    }
+    const ro=new ResizeObserver(resize);ro.observe(view);resize();
+    const refresh=()=>{previous=performance.now();schedule();};
+    function visibility(){if(document.hidden)pause();else refresh();}
+    document.addEventListener('visibilitychange',visibility);prefs.addEventListener('change',refresh);
+    function projectMaker(){
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+      const groundWidth=51*Math.abs(cy)+22*Math.abs(sy);
+      const groundHeight=(51*Math.abs(sy)+22*Math.abs(cy))*sp+5*cp;
+      const scale=Math.min((w-22)/groundWidth,(h-61)/groundHeight)*zoom;
+      const cache=new Map();
+      function project(p){
+        if(cache.has(p))return cache.get(p);
+        const x=p[0]-look[0],y=p[1]-look[1],z=p[2]-look[2],d=x*sy+z*cy;
+        const a={x:w*.5+(x*cy-z*sy)*scale,y:h*.5+(d*sp-y*cp)*scale,depth:d*cp+y*sp};cache.set(p,a);return a;
+      }
+      return {project,scale};
+    }
+    function draw(progressPoint){
+      if(!ctx)return;
+      ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,w,h);
+      const {project,scale}=projectMaker(),cmds=[],hits=[];
+      function push(points,color,pick,opts={}){
+        if(points.every(p=>p.x < -8)||points.every(p=>p.x>w+8)||points.every(p=>p.y < -8)||points.every(p=>p.y>h+8))return;
+        const depth=opts.layer||points.reduce((n,p)=>n+p.depth,0)/points.length;
+        cmds.push({points,color,pick,depth,...opts});
+      }
+      for(const f of world.faces)push(f.pts.map(project),f.tint,f.pick,f.ground?{layer:-200}:undefined);
+      for(const l of world.lines){const isGrid=l.width===.025;
+        push([project(l.a),project(l.b)],l.color,l.pick,{width:Math.max(isGrid?.4:.8,l.width*scale),dash:l.dash,...(isGrid?{layer:-101}:{})});}
+      for(const r of world.runs){
+        if(prefs.matches||!r.path.length)continue;
+        const positions=Math.max(1,Math.ceil(r.path.length/6));for(let i=0;i<positions;i++){
+          const pt=project(r.path.at((clock*.00016+i/positions)%1));push([pt],r.color,null,{radius:clamp(scale*.105,1.2,4),depth:pt.depth+.2});
+        }
+      }
+      cmds.sort((a,b)=>a.depth-b.depth);ctx.lineCap='round';ctx.lineJoin='round';
+      for(const q of cmds){
+        const pts=q.points,p=pts[0];ctx.beginPath();
+        if(q.radius){ctx.arc(p.x,p.y,q.radius,0,2*Math.PI);ctx.fillStyle=q.color;ctx.fill();continue;}
+        ctx.moveTo(p.x,p.y);for(const p2 of pts.slice(1))ctx.lineTo(p2.x,p2.y);
+        if(q.width){ctx.strokeStyle=q.color;ctx.lineWidth=q.width;if(q.dash)ctx.setLineDash([3,4]);ctx.stroke();if(q.dash)ctx.setLineDash([]);}
+        else{ctx.closePath();ctx.fillStyle=q.color;ctx.fill();ctx.strokeStyle='rgba(13,33,42,.14)';ctx.lineWidth=.5;ctx.stroke();}
+        if(q.pick)hits.push(q);
+      }
+      if(progressPoint){const p=project(progressPoint);ctx.strokeStyle='#f4f9e9';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,7,0,Math.PI*2);ctx.stroke();ctx.fillStyle=tones[lane];ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();}
+      hitList=hits;
+      const shown=[];
+      const ranked=pins.map(pin=>({pin,here:pointId(pin.d)===selected,priority:pin.score+(pin.d?.lane===lane?1.5:0)+(pointId(pin.d)===selected?10:0)})).sort((a,b)=>b.priority-a.priority);
+      for(const {pin,here} of ranked){
+        const p=project(pin.p),el=pin.el,label=w<550?pin.short:pin.text;
+        if(el.textContent!==label)el.textContent=label;
+        const bw=Math.min(w<550?109:139,Math.max(36,Array.from(label).reduce((v,c)=>v+(/[^\x00-\x7F]/.test(c)?12:7),14))),bh=25;
+        const x=clamp(p.x,bw/2+3,w-bw/2-3),y=p.y-5;
+        const rect=[x-bw/2-2,y-bh-2,x+bw/2+2,y+2];
+        el.hidden=p.x<0||p.x>w||y<51||y>h-4||shown.some(a=>!(rect[0]>a[2]||rect[2]<a[0]||rect[1]>a[3]||rect[3]<a[1]));
+        if(!el.hidden){shown.push(rect);el.style.left=x+'px';el.style.top=y+'px';el.setAttribute('aria-pressed',String(here));}
+      }
+    }
+    function frame(now){
+      raf=0;if(dead||!world||document.hidden)return;
+      const dt=clamp(now-previous,0,100);previous=now;clock+=dt;
+      if(playing)elapsed=Math.min(sum,elapsed+dt);
+      let marker=null;
+      if(mode==='tour'){
+        const pos=current();
+        if(pos){
+          if(stepKey!==pos.s.key){stepKey=pos.s.key;const [t,b]=words(stepKey);say(stepKey,t,b);}
+          marker=pos.s.path.at(pos.t);
+          desired=prefs.matches?pos.s.path.at(.5):marker;desiredZoom=w<550?3.65:2.55;
+          const percentage=Math.round(elapsed/sum*100);if(lastProgress!==percentage){amount.style.width=percentage+'%';lastProgress=percentage;}
+        }
+        if(playing&&elapsed>=sum){setPlaying(false);const complete=steps().at(-1)?.key==='hall';
+          say('complete',complete?'已到达机房 '+lane+' 路':'巡视到达中断位置',complete?powerText(model.routes[lane]):'此处缺少投入的自建主变，剩余线路无法把电送入本路机房。');}
+      }
+      const factor=prefs.matches?1:1-Math.exp(-Math.max(dt,4)/105);
+      look=lerp3(look,desired,factor);zoom=mix(zoom,desiredZoom,factor);draw(marker);
+      if(playing||sep(look,desired)>.004||Math.abs(zoom-desiredZoom)>.002)schedule();
+    }
+    function inside(x,y,pts){
+      let hit=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+        const a=pts[i],b=pts[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;
+      }return hit;
+    }
+    function nearest(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
+    function hit(x,y){
+      for(let i=hitList.length-1;i>=0;i--){
+        const q=hitList[i];if(q.width?nearest(x,y,...q.points)<Math.max(5,q.width+3):inside(x,y,q.points))return q.pick;
+      }return null;
+    }
+    function dragStart(e){
+      canvas.setPointerCapture(e.pointerId);activePointers.set(e.pointerId,[e.clientX,e.clientY]);
+      if(activePointers.size===1){pointerStart=[e.clientX,e.clientY,yaw,pitch];swallowed=false;}
+      if(activePointers.size===2){const [a,b]=[...activePointers.values()];pinch={gap:Math.hypot(a[0]-b[0],a[1]-b[1]),zoom:desiredZoom};swallowed=true;pause();}
+    }
+    function dragMove(e){
+      if(!activePointers.has(e.pointerId)||!pointerStart)return;activePointers.set(e.pointerId,[e.clientX,e.clientY]);
+      if(pinch&&activePointers.size===2){const [a,b]=[...activePointers.values()];mode='manual';desiredZoom=clamp(pinch.zoom*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(2,pinch.gap),.65,6);schedule();return;}
+      if(swallowed&&pinch)return;
+      const dx=e.clientX-pointerStart[0],dy=e.clientY-pointerStart[1];if(Math.hypot(dx,dy)<4&&!swallowed)return;
+      pause();swallowed=true;mode='manual';yaw=pointerStart[2]+dx*.006;pitch=clamp(pointerStart[3]+dy*.005,.22,1.22);schedule();
+    }
+    function dragEnd(e){
+      if(!activePointers.delete(e.pointerId))return;
+      if(!swallowed&&pointerStart&&e.type==='pointerup'){const rect=canvas.getBoundingClientRect();pick(hit(e.clientX-rect.left,e.clientY-rect.top));}
+      if(activePointers.size===0){pinch=null;pointerStart=null;swallowed=false;}
+    }
+    canvas.onpointerdown=dragStart;canvas.onpointermove=dragMove;canvas.onpointerup=dragEnd;canvas.onpointercancel=dragEnd;
+    canvas.addEventListener('wheel',e=>{e.preventDefault();pause();mode='manual';desiredZoom=clamp(desiredZoom*Math.exp(-clamp(e.deltaY,-100,100)*.0023),.65,6);schedule();},{passive:false});
+    canvas.onkeydown=e=>{if(e.key==='Home'||e.key==='Escape'){e.preventDefault();reset();}else if(['ArrowLeft','ArrowRight','+','-'].includes(e.key)){e.preventDefault();pause();mode='manual';if(e.key.startsWith('Arrow'))yaw+=e.key==='ArrowLeft'?-.14:.14;else desiredZoom=clamp(desiredZoom*(e.key==='+'?1.18:.85),.65,6);schedule();}};
+    toggle.onclick=()=>playing?pause():play();home.onclick=()=>{defaultAngle();reset();};back.onclick=()=>{reset();play();};
+    return {update,play,pause,reset,destroy(){dead=true;cancelAnimationFrame(raf);ro.disconnect();document.removeEventListener('visibilitychange',visibility);prefs.removeEventListener('change',refresh);root.remove();}};
+  }
+  window.GridPlanScene=Object.freeze({mount});
+})();

@@ -36,7 +36,7 @@
 .tw-review-links button{border:1px solid #527a80;border-radius:5px;padding:7px 10px;background:#183742;cursor:pointer}
 
 .tw-school-entry{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;color:#c9dde7;background:#142d3c;font-size:.87rem}
-.tw-school-entry button{padding:6px 10px;border:1px solid #497c72;border-radius:5px;color:#afeadd;background:#1a403d;cursor:pointer}
+.tw-school-actions{display:flex;flex-wrap:wrap;gap:6px}.tw-school-actions a{text-decoration:none}.tw-school-entry button,.tw-school-actions a{padding:6px 10px;border:1px solid #497c72;border-radius:5px;color:#afeadd;background:#1a403d;cursor:pointer}
 .tw-school-entry[hidden],#tw-school[hidden],.tw-school-mode #tw-stage-container,.tw-school-mode .tw-stage-foot{display:none}
 .tw-school-mode:fullscreen,.tw-school-mode.tw-expanded{overflow:auto}
 #tw-school-open[aria-pressed=true]{background:#20453e;color:#c0f9de;border-color:#568b78}

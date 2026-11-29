@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="station-view.css">
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="twin.css?v=bea8b45280">
-  <link rel="stylesheet" href="twin-plan.css?v=c3c8abb2aa"><link rel="stylesheet" href="twin-rack-guide.css?v=775f039f33"><link rel="stylesheet" href="twin-device-links.css?v=ce4eb35622"><link rel="stylesheet" href="twin-observe.css?v=7d526b4385">
-  <link rel="stylesheet" href="territory.css?v=07520d0e2a"><link rel="stylesheet" href="grid-connection.css?v=5bfdcd607c">
+  <link rel="stylesheet" href="twin-plan.css?v=f3225ba0a4"><link rel="stylesheet" href="twin-rack-guide.css?v=775f039f33"><link rel="stylesheet" href="twin-device-links.css?v=ce4eb35622"><link rel="stylesheet" href="twin-observe.css?v=7d526b4385">
+  <link rel="stylesheet" href="territory.css?v=07520d0e2a"><link rel="stylesheet" href="grid-connection.css?v=58e77db1b3">
   <link rel="stylesheet" href="twin-gpu-trace.css?v=67e1650e96">
   <link rel="stylesheet" href="twin-power-tour.css?v=9b4ccf141e"><link rel="stylesheet" href="twin-power-camera.css?v=c7f4e60672">
   <link rel="stylesheet" href="twin-cooling-detail.css?v=94766f2be6">
@@ -27,8 +27,11 @@
   <script defer src="map.js"></script>
   <script defer src="design.js"></script>
   <script defer src="space-plan.js"></script>
-  <link rel="stylesheet" href="grid-school.css?v=2f1e016f8d"><link rel="stylesheet" href="grid-school-yard.css?v=74909d4048">
-  <script defer src="grid-school-yard.js?v=ca4da42432"></script><script defer src="grid-school.js?v=2f6fcbfc2f"></script>
+  <link rel="stylesheet" href="grid-plan-scene.css?v=419a0015ca"><link rel="stylesheet" href="grid-plan-lesson.css?v=ec3bb3286b">
+  <script defer src="grid-plan-engine.js?v=69b3e02d47"></script>
+  <script defer src="grid-plan-scene.js?v=39cf16d68a"></script><script defer src="grid-plan-lesson.js?v=25f6013089"></script>
+  <link rel="stylesheet" href="grid-school.css?v=037b7c4a28"><link rel="stylesheet" href="grid-school-yard.css?v=74909d4048">
+  <script defer src="grid-school-yard.js?v=ca4da42432"></script><script defer src="grid-school.js?v=a4e548b4ad"></script>
   <link rel="stylesheet" href="aidc/cabinet-room.css?v=f660415fa0">
   <link rel="stylesheet" href="aidc/cabinet-scene.css?v=52a38a8b93">
   <script defer src="aidc/layout-review.js?v=ca803229c2"></script>
@@ -40,7 +43,7 @@
   <script defer src="twin-plan.js"></script>
   <script defer src="aidc/finance.js"></script>
   <script defer src="equipment/study.js"></script>
-  <script defer src="grid-connection.js?v=769794a203"></script>
+  <script defer src="grid-connection.js?v=369b2855c3"></script>
   <script defer src="io.js?v=8d93d6508a"></script>
   <script defer src="station-view.js"></script>
   <script defer src="nearby-data.js?v=cbaaf0b5ae"></script>
@@ -59,8 +62,8 @@
   <script defer src="territory-geo.js?v=ecf642fcf0"></script>
   <script defer src="twin-territory.js?v=110e2760d9"></script>
   <script defer src="twin-cooling-detail.js?v=fa6f32d714"></script>
-  <script defer src="twin.js?v=9e175e8ce1"></script>
-  <script defer src="app.js?v=a3baf02047"></script>
+  <script defer src="twin.js?v=b8602900e7"></script>
+  <script defer src="app.js?v=0181cd9e27"></script>
 </head>
 <body>
   <a href="#main" class="skip">跳到主要内容</a>
@@ -122,7 +125,7 @@
             <div><dt>深化设计待核</dt><dd>消防分区与疏散、设备运输和检修净距、油料保障、双路通信及监控点位需结合项目图纸核定。</dd></div></dl>
             <div class="tw-review-links"><button type="button" id="tw-layout-emergency">查看备用供电区</button><a href="#twin/cabinets">打开清单机房与柜内接线</a><a href="#aidc/layout">按设备清单核查机柜排布</a></div>
           </details>
-          <div id="tw-grid-school-entry" class="tw-school-entry" hidden><span id="tw-school-station"></span><button id="tw-school-near" type="button">查看变电站原理</button></div>
+          <div id="tw-grid-school-entry" class="tw-school-entry" hidden><span id="tw-school-station"></span><div class="tw-school-actions"><button id="tw-school-near" type="button">查看变电站原理</button><a href="#twin/substation/plan">巡视我的接入方案</a></div></div>
           <section id="tw-grid-connection" aria-label="公共电网接入方案" hidden></section>
           <section id="tw-gpu-trace" aria-label="GPU 供电与散热" hidden>
             <div class="tgt-origin"><h3></h3><code></code><button id="tw-gpu-close" type="button" aria-label="关闭 GPU 溯源">关闭</button></div>
