@@ -60,7 +60,7 @@
   function field(caption,control) {
     const label=element('label');label.append(element('span',caption),control);return label;
   }
-  function mount(host,{onChange,onFocus,onPickSite,onSetLocation}={}) {
+  function mount(host,{onChange,onFocus,onPickSite,onSetLocation,onLearn}={}) {
     host.classList.add('gc-panel');
     host.innerHTML=`
       <header><h2>外电接入方案</h2><p data-gc-summary></p></header>
@@ -85,7 +85,7 @@
       <section><h3>上级变电站</h3>
         <form id="gc-add" class="gc-fields"><label class="gc-wide"><span>周边公开站点</span><select name="stationId"></select></label>
           <label><span>拟接入回数</span><input name="circuits" type="number" min="1" max="10000" step="1" value="1" required></label>
-          <button type="submit">加入接入方案</button><p class="gc-wide gc-voltage" data-gc-preview hidden></p>
+          <button type="submit">加入接入方案</button><button type="button" data-gc-learn hidden>查看该站原理</button><p class="gc-wide gc-voltage" data-gc-preview hidden></p>
         </form>
         <details id="gc-manual"><summary>按已知坐标手动添加</summary>
           <form class="gc-fields"><label class="gc-wide"><span>站名</span><input name="name" maxlength="250" required></label>
@@ -141,6 +141,8 @@
     function candidateStatus(){
       const row=candidateRows().find(r=>r.id===stationSelect.value),note=add.querySelector('[data-gc-preview]');
       add.querySelector('button').disabled=!row;note.hidden=!row;
+      const learn=add.querySelector('[data-gc-learn]');learn.hidden=!row||!onLearn;
+      learn.onclick=row?()=>onLearn?.(row):null;
       if(row)note.textContent=voltageCheck(row,plan.station.highKV).voltageNote;
     }
     stationSelect.onchange=candidateStatus;
@@ -180,7 +182,7 @@
         const remove=element('button','移除');remove.type='button';
         remove.onclick=()=>save({...plan,links:plan.links.filter(r=>r.id!==row.id)},'已从接入方案移除 '+title(row)+'。');
         f.append(field('拟接入回数',count),field('上级站已有出线回数（选填）',known));
-        const actions=element('div',null,'gc-link-actions');actions.append(saveBtn,locate,remove);f.append(actions);
+        const actions=element('div',null,'gc-link-actions');actions.append(saveBtn,locate);if(onLearn){const learn=element('button','查看该站原理');learn.type='button';learn.onclick=()=>onLearn(row);actions.append(learn);}actions.append(remove);f.append(actions);
         submit(f,()=>save({...plan,links:plan.links.map(r=>r.id===row.id?{...r,circuits:count.valueAsNumber,existingCircuits:known.value===''?null:known.valueAsNumber}:r)},'已保存 '+title(row)+' 的回数。'));
         box.append(f);list.append(box);
       }

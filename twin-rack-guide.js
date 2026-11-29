@@ -46,7 +46,7 @@
         <nav class="trg-path" data-g="path" aria-label="沿电流方向选择设备"></nav>
         <div class="trg-card"><div class="trg-focus" aria-live="polite" aria-atomic="true"><div class="trg-identity"><strong data-g="name"></strong><code data-g="code"></code></div><p data-g="text"></p></div>
           <div class="trg-play"><div class="trg-pager"><button type="button" data-g="prev" aria-label="上一步">‹</button><span data-g="count"></span><button type="button" data-g="next" aria-label="下一步">›</button></div>
-          <button type="button" data-g="voice" aria-pressed="false"></button></div>
+          <button type="button" data-g="play" aria-pressed="false">自动播放</button></div>
         </div>
       </section>
       <details class="trg-more"><summary data-g="summary">接线说明</summary>
@@ -56,9 +56,7 @@
     const el = Object.fromEntries(Array.from(host.querySelectorAll('[data-g]'), n => [n.dataset.g,n]));
     const details = host.querySelector('details');
     let state = null, trace = null, steps = [], current = 0, rackSignature = '', lastStepSignature = '';
-    let voice = null, speaking = false, voiceToken = 0, utterance = null, destroyed = false;
-    let speech;
-    try { speech = root.speechSynthesis; } catch { /* Voice support is optional. */ }
+    let destroyed=false,playing=false,advanceTimer=null;
     const node = (tag, text) => {
       const n = document.createElement(tag);
       n.textContent = text;
@@ -77,66 +75,32 @@
     };
     binding(el.prev, () => selectStep(current - 1));
     binding(el.next, () => selectStep(current + 1));
-    binding(el.voice, () => {
-      if (speaking) { stop(); return; }
-      if (!voice || !steps.length) return;
-      speaking = true;
-      showVoice();
-      selectStep(0);
+    binding(el.play, () => {
+      if (playing) { stop(); return; }
+      if (!steps.length || document.hidden) return;
+      playing=true;
+      selectStep(current===steps.length-1 ? 0 : current);
     });
-
-    function showVoice() {
-      el.voice.disabled = !voice;
-      el.voice.setAttribute('aria-pressed', String(speaking));
-      el.voice.textContent = speaking ? '停止朗读' : voice ? '朗读讲解' : '无中文语音';
-      el.voice.title = voice ? '从列头柜开始朗读，跟随高亮逐步查看' : '当前浏览器未提供中文朗读声音，可逐步阅读文字。';
-    }
-    function findVoice() {
-      let voices = [];
-      try { voices = speech?.getVoices() || []; } catch { /* Some browsers block voice access. */ }
-      const candidates = typeof root.SpeechSynthesisUtterance === 'function' ?
-        voices.filter(v => /^(zh|cmn|yue)(-|_|$)/i.test(v.lang)) : [];
-      voice = candidates.find(v => /^(zh[-_](CN|Hans)|cmn)/i.test(v.lang)) || candidates[0] || null;
-      if (speaking && !voice) stop();
-      showVoice();
-    }
     function stop() {
-      const ours = speaking || Boolean(utterance);
-      voiceToken += 1;
-      speaking = false;
-      utterance = null;
-      if (ours) { try { speech?.cancel(); } catch { /* Keep text controls available. */ } }
-      showVoice();
-    }
-    function readStep() {
-      if (!speaking || !voice || !steps[current]) return;
-      const token = ++voiceToken;
-      if (utterance) {
-        utterance = null;
-        try { speech.cancel(); } catch { /* Read from the selected step. */ }
-      }
-      const step = steps[current];
-      try {
-        const speechItem = new root.SpeechSynthesisUtterance('第' + (current + 1) + '步，' + step.name + '。' + step.text);
-        speechItem.lang = voice.lang;
-        speechItem.voice = voice;
-        speechItem.onend = () => {
-          if (token !== voiceToken || !speaking) return;
-          utterance = null;
-          if (current < steps.length - 1) selectStep(current + 1);
-          else stop();
-        };
-        speechItem.onerror = () => { if (token === voiceToken) stop(); };
-        utterance = speechItem;
-        speech.speak(speechItem);
-      } catch { stop(); }
+      clearTimeout(advanceTimer);
+      advanceTimer=null;playing=false;
+      el.play.textContent='自动播放';
+      el.play.setAttribute('aria-pressed','false');
     }
     function selectStep(index) {
       if (!steps[index] || !state) return;
       current = index;
       drawStep();
       options.onStep?.(steps[current].key);
-      if (speaking) readStep();
+      if (playing && state && steps[current]) {
+        clearTimeout(advanceTimer);
+        el.play.textContent='暂停播放';
+        el.play.setAttribute('aria-pressed','true');
+        advanceTimer=setTimeout(()=>{
+          if (!playing || document.hidden || current===steps.length-1) { stop(); return; }
+          selectStep(current+1);
+        },Math.min(12000,Math.max(3200,1100+steps[current].text.length*130)));
+      }
     }
     function drawStep() {
       const step = steps[current];
@@ -241,7 +205,7 @@
       current=Math.min(current,steps.length-1);
       const sceneIndex = steps.findIndex(s => s.key === next.step);
       if (sceneIndex >= 0 && (stepChanged || slotChanged)) {
-        if (speaking && sceneIndex !== current) stop();
+        if (playing && sceneIndex !== current) stop();
         current = sceneIndex;
       } else if (slotChanged || newlyExtracted) {
         current = steps.findIndex(s => s.key === 'psu');
@@ -254,15 +218,12 @@
     }
     function leavePage() { stop(); }
     function visibility() { if (document.hidden) stop(); }
-    speech?.addEventListener?.('voiceschanged', findVoice);
     document.addEventListener('visibilitychange', visibility);
     root.addEventListener('pagehide', leavePage);
     root.addEventListener('hashchange', leavePage);
-    findVoice();
     return {update,pause,destroy() {
       pause();
       destroyed = true;
-      speech?.removeEventListener?.('voiceschanged', findVoice);
       document.removeEventListener('visibilitychange', visibility);
       root.removeEventListener('pagehide', leavePage);
       root.removeEventListener('hashchange', leavePage);

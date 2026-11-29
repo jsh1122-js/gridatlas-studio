@@ -17,16 +17,18 @@
   <link rel="stylesheet" href="station-view.css">
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="twin.css?v=bea8b45280">
-  <link rel="stylesheet" href="twin-plan.css?v=a618dac2bd"><link rel="stylesheet" href="twin-rack-guide.css"><link rel="stylesheet" href="twin-device-links.css?v=ce4eb35622"><link rel="stylesheet" href="twin-observe.css?v=7d526b4385">
+  <link rel="stylesheet" href="twin-plan.css?v=c3c8abb2aa"><link rel="stylesheet" href="twin-rack-guide.css?v=775f039f33"><link rel="stylesheet" href="twin-device-links.css?v=ce4eb35622"><link rel="stylesheet" href="twin-observe.css?v=7d526b4385">
   <link rel="stylesheet" href="territory.css?v=07520d0e2a"><link rel="stylesheet" href="grid-connection.css?v=5bfdcd607c">
   <link rel="stylesheet" href="twin-gpu-trace.css?v=67e1650e96">
-  <link rel="stylesheet" href="twin-power-tour.css?v=40263e0f1f"><link rel="stylesheet" href="twin-power-camera.css?v=c7f4e60672">
+  <link rel="stylesheet" href="twin-power-tour.css?v=9b4ccf141e"><link rel="stylesheet" href="twin-power-camera.css?v=c7f4e60672">
   <link rel="stylesheet" href="twin-cooling-detail.css?v=94766f2be6">
   <link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="equipment/equipment.css"><link rel="stylesheet" href="equipment/fabric.css"><link rel="stylesheet" href="equipment/relations.css"><link rel="stylesheet" href="equipment/inspection.css">
   <script defer src="map-data.js"></script>
   <script defer src="map.js"></script>
   <script defer src="design.js"></script>
   <script defer src="space-plan.js"></script>
+  <link rel="stylesheet" href="grid-school.css?v=2f1e016f8d"><link rel="stylesheet" href="grid-school-yard.css?v=74909d4048">
+  <script defer src="grid-school-yard.js?v=ca4da42432"></script><script defer src="grid-school.js?v=2f6fcbfc2f"></script>
   <link rel="stylesheet" href="aidc/cabinet-room.css?v=f660415fa0">
   <link rel="stylesheet" href="aidc/cabinet-scene.css?v=52a38a8b93">
   <script defer src="aidc/layout-review.js?v=ca803229c2"></script>
@@ -38,7 +40,7 @@
   <script defer src="twin-plan.js"></script>
   <script defer src="aidc/finance.js"></script>
   <script defer src="equipment/study.js"></script>
-  <script defer src="grid-connection.js?v=715463fee1"></script>
+  <script defer src="grid-connection.js?v=769794a203"></script>
   <script defer src="io.js?v=8d93d6508a"></script>
   <script defer src="station-view.js"></script>
   <script defer src="nearby-data.js?v=cbaaf0b5ae"></script>
@@ -46,19 +48,19 @@
   <script defer src="twin-rack-circuit.js?v=a5e8624375"></script>
   <script defer src="twin-gpu-routes.js?v=d9fcc6312b"></script>
   <script defer src="twin-cooling-route.js?v=a3d803a507"></script>
-  <script defer src="twin-rack-guide.js?v=2ce50e668e"></script>
-  <script defer src="twin-rack-view.js?v=d9b9cd0aa3"></script>
+  <script defer src="twin-rack-guide.js?v=86d7ed6c0e"></script>
+  <script defer src="twin-rack-view.js?v=81aa2646dd"></script>
   <script defer src="twin-yard.js?v=c66d90de73"></script>
   <script defer src="twin-device-links.js?v=09ddf89250"></script>
   <script defer src="twin-device-overlay.js?v=bd61c124d2"></script>
   <script defer src="twin-power-camera.js?v=bd2d72abd6"></script>
-  <script defer src="twin-power-tour.js?v=6b78b9b33d"></script>
+  <script defer src="twin-power-tour.js?v=4fb4ba45d7"></script>
   <script defer src="twin-campus.js?v=bf08661484"></script>
   <script defer src="territory-geo.js?v=ecf642fcf0"></script>
   <script defer src="twin-territory.js?v=110e2760d9"></script>
   <script defer src="twin-cooling-detail.js?v=fa6f32d714"></script>
-  <script defer src="twin.js?v=581c2f061e"></script>
-  <script defer src="app.js?v=994f789988"></script>
+  <script defer src="twin.js?v=9e175e8ce1"></script>
+  <script defer src="app.js?v=a3baf02047"></script>
 </head>
 <body>
   <a href="#main" class="skip">跳到主要内容</a>
@@ -87,12 +89,14 @@
               <button type="button" data-twin-mode="cabinets" aria-pressed="false">清单机房</button>
               <button type="button" data-twin-mode="territory" aria-pressed="false">区域电网</button>
             </div>
-            <button type="button" id="tw-yard-open" class="tw-yard-entry">变电站</button>
+            <button type="button" id="tw-yard-open" class="tw-yard-entry">园区变电站</button>
+            <button type="button" id="tw-school-open" class="tw-yard-entry" aria-pressed="false" aria-controls="tw-school">变电站原理</button>
             <button type="button" id="tw-tour-open" aria-controls="tw-power-tour">供电自动讲解</button>
             <button type="button" id="tw-cooling-tour-open" aria-controls="tw-cooling-picker tw-power-tour">冷却自动讲解</button>
             <button type="button" id="tw-gpu-open" aria-controls="tw-gpu-trace">GPU 溯源</button>
             <button id="tw-expand" type="button" aria-label="全屏查看场景" title="全屏查看场景" aria-pressed="false"><i data-i="expand"></i></button></div>
           </div>
+          <section id="tw-school" aria-label="公共变电站原理" hidden></section>
           <section id="tw-cabinet-room" aria-label="清单机房三维视图" hidden></section>
           <div class="tw-stage" id="tw-stage-container">
             <div id="tw-campus" class="tw-viewport"></div><div id="tw-territory" class="tw-viewport" hidden></div>
@@ -118,6 +122,7 @@
             <div><dt>深化设计待核</dt><dd>消防分区与疏散、设备运输和检修净距、油料保障、双路通信及监控点位需结合项目图纸核定。</dd></div></dl>
             <div class="tw-review-links"><button type="button" id="tw-layout-emergency">查看备用供电区</button><a href="#twin/cabinets">打开清单机房与柜内接线</a><a href="#aidc/layout">按设备清单核查机柜排布</a></div>
           </details>
+          <div id="tw-grid-school-entry" class="tw-school-entry" hidden><span id="tw-school-station"></span><button id="tw-school-near" type="button">查看变电站原理</button></div>
           <section id="tw-grid-connection" aria-label="公共电网接入方案" hidden></section>
           <section id="tw-gpu-trace" aria-label="GPU 供电与散热" hidden>
             <div class="tgt-origin"><h3></h3><code></code><button id="tw-gpu-close" type="button" aria-label="关闭 GPU 溯源">关闭</button></div>

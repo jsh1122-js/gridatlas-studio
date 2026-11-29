@@ -1,0 +1,19 @@
+.sy-yard{min-width:0;overflow:hidden;border:1px solid #365161;border-radius:8px;background:#102331;color:#dfedf2}
+.sy-stage{height:clamp(270px,34vw,450px);position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#263e4b,#101f2f 75%)}
+.sy-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.sy-stage canvas:focus-visible{outline:2px solid #9de8d7;outline-offset:-3px}
+.sy-pin,.sy-home{position:absolute;z-index:2;font-family:inherit;font-size:.78rem;font-weight:600;line-height:1.3;color:#e9f4f4;background:#122735ed;padding:5px 7px;border:1px solid #587683;border-radius:5px;cursor:pointer;white-space:nowrap}
+.sy-pin{font-size:.74rem;transform:translate(-50%,-100%);border-color:#507483}
+.sy-pin[aria-pressed=true]{border-color:#b5f6d9;box-shadow:0 0 0 1px #a5eed155}
+.sy-pin::before{content:'';display:inline-block;width:.44em;height:.44em;margin-right:5px;vertical-align:.13em;border-radius:50%;background:var(--sy-tone,#8de3d6)}
+.sy-pin[hidden],.sy-home[hidden]{display:none}
+.sy-home{top:9px;right:9px;font-size:.78rem}
+.sy-stage .sy-caption{position:absolute;left:9px;bottom:8px;color:#bed1d7;background:#112431ed;border-radius:4px;padding:3px 6px;font-size:.72rem;pointer-events:none}
+.sy-bar,.sy-guide{padding:8px 11px;background:#162b38;border-top:1px solid #314b59;font-size:.86rem}
+.sy-bar{display:flex;align-items:center;gap:7px 10px;justify-content:space-between;flex-wrap:wrap}
+.sy-bar label{display:inline-flex;align-items:center;gap:7px;color:#b6cbd1}
+.sy-picker{min-width:0;max-width:100%;padding:5px;color:#e4f2f3;border:1px solid #527280;border-radius:4px;background:#152d3c;font:inherit}
+.sy-tools{display:flex;align-items:center;gap:5px}
+.sy-tools button{border:1px solid #456774;background:#1e3947;color:#ceeaed;border-radius:4px;font:inherit;line-height:1;min-width:32px;min-height:30px;cursor:pointer}
+.sy-guide{margin:0;color:#bdd3d8;line-height:1.6}.sy-guide strong{color:#e2f1ed;margin-right:8px}
+@media(max-width:540px){.sy-stage{height:310px}.sy-bar{gap:5px}.sy-tools button{min-width:30px}.sy-pin{font-size:.68rem;padding:4px 5px}.sy-guide{font-size:.82rem}}

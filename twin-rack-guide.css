@@ -55,9 +55,9 @@
 .trg-pager {gap:3px;justify-content:space-between}
 .trg-pager button {padding:0;width:27px;min-height:28px;font-size:1.12rem}
 .trg-pager span {font-size:.68rem;white-space:nowrap;font-variant-numeric:tabular-nums;color:#bfced6}
-.trg [data-g=voice] {min-height:26px;font-size:.7rem;background:#193b39;color:#abeed6;border-color:#3b665e}
-.trg [data-g=voice]:disabled {background:transparent;color:#adbdc5;border-color:transparent}
-.trg [data-g=voice][aria-pressed=true] {color:#ffda9f;border-color:#94784b;background:#3b3326}
+.trg [data-g=play] {min-height:26px;font-size:.7rem;background:#193b39;color:#abeed6;border-color:#3b665e}
+.trg [data-g=play]:disabled {background:transparent;color:#adbdc5;border-color:transparent}
+.trg [data-g=play][aria-pressed=true] {color:#ffda9f;border-color:#94784b;background:#3b3326}
 .trg-more {padding:3px 0 0;color:var(--rg-secondary)}
 .trg-more summary {cursor:pointer;width:fit-content;max-width:100%;padding:4px 2px;color:var(--rg-secondary);font-size:.75rem}
 .trg-more summary:hover {color:var(--rg-accent)}
@@ -81,7 +81,7 @@
   .trg-play {flex-direction:row;align-items:center;gap:9px;justify-content:flex-end}
   .trg-pager {gap:6px}
   .trg-pager button {width:34px;min-height:32px}
-  .trg [data-g=voice] {min-height:32px}
+  .trg [data-g=play] {min-height:32px}
   .trg-more summary {padding-block:7px}
   .tw-visual:fullscreen .trg,.tw-visual.tw-expanded .trg {max-height:36dvh}
 }

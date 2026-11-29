@@ -125,7 +125,7 @@
     }
     function enter(index){
       const info=layout({rackIndex:index});if(!info)return false;
-      if(!journey&&rig?.rackIndex===info.index&&rig.hallIndex===info.hallIndex){if(closing){closing=false;open=true;}fit();notify();return true;}
+      if(!journey&&!rig?.cooling&&rig?.rackIndex===info.index&&rig.hallIndex===info.hallIndex){if(closing){closing=false;open=true;}fit();notify();return true;}
       if(!rig)origin=captureCamera();
       gpuSelection=null;
       rig=newRig(info);journey=null;livePlan=null;liveModel=null;coolingStop=null;

@@ -148,7 +148,7 @@
       if(tour.getState().active)tour.close();
       endChoosing();tourKind='gpu-'+kind;
       tour.setNarrative(tourKind,gpuTarget.gpuId);
-      return tour.start({speakIfAvailable:true});
+      return tour.start();
     }
     $('gpu-open').onclick=()=>showGpu(gpuTarget);
     gpuPower.onclick=()=>startGpuRoute('power');gpuCooling.onclick=()=>startGpuRoute('cooling');
@@ -173,7 +173,7 @@
       coolingPicker.querySelector('label').textContent=hint||'点一台室外机组开始讲解，也可按编号选择';
       coolingPicker.hidden=false;$('cooling-tour-open').setAttribute('aria-expanded','true');
     }
-    function startTour(kind,unit,speakIfAvailable){
+    function startTour(kind,unit){
       if(!gpuPanel.hidden)forgetGpu();
       const state=tour.getState();
       if(kind==='cooling'&&(!Number.isInteger(unit)||unit<1||unit>GridCampus.coolingUnitCount(project.config))){
@@ -188,16 +188,16 @@
         if(kind==='cooling')coolingUnit=unit;
         tour.setNarrative(kind,kind==='cooling'?'室外机组 '+String(unit).padStart(2,'0'):'');
       }
-      return tour.start({speakIfAvailable});
+      return tour.start();
     }
-    $('tour-open').onclick=()=>startTour('power',null,true);
+    $('tour-open').onclick=()=>startTour('power',null);
     $('cooling-tour-open').onclick=()=>{
       if(!coolingPicker.hidden){endChoosing();return;}
-      if(observing?.key.startsWith('cooling-unit-'))startTour('cooling',observing.coolingUnit,true);
+      if(observing?.key.startsWith('cooling-unit-'))startTour('cooling',observing.coolingUnit);
       else chooseCoolingOrigin();
     };
     $('cooling-pick-cancel').onclick=()=>{endChoosing();$('cooling-tour-open').focus({preventScroll:true});};
-    unitSelect.onchange=()=>{if(unitSelect.value)startTour('cooling',Number(unitSelect.value),true);};
+    unitSelect.onchange=()=>{if(unitSelect.value)startTour('cooling',Number(unitSelect.value));};
     function showLayout(on){
       layoutActive=on;
       const review=$('layout-review');review.hidden=!on;
@@ -223,7 +223,7 @@
     $('layout').onclick=()=>layoutActive?campus?.setLayoutView(false):openLayout();
     const overlay=GridDeviceOverlay.mount($('device-ink'),key=>observe(key),showCoolingParts);
     const panel=GridDeviceLinks.mount($('device-panel'),{
-      onCoolingTour:unit=>startTour('cooling',unit,true),
+      onCoolingTour:unit=>startTour('cooling',unit),
       onSelect:key=>observe(key),onBack:()=>{
         if(observing){
           const yard=outside(observing.key);
@@ -322,7 +322,7 @@
       const k=input.split('/')[0];
       const key=GridDeviceLinks.resolveSceneKey(k==='power'?'sub-transformer':k,configForDevice());
       if(!coolingPicker.hidden&&key.startsWith('cooling-unit-')){
-        startTour('cooling',Number(key.slice(13)),true);return;
+        startTour('cooling',Number(key.slice(13)));return;
       }
       const unit=/^sub-transformer(?:-([2-4]))?$/.exec(key);
       if(unit)yardUnit=Number(unit[1]||1);
@@ -331,7 +331,7 @@
       closeCoolingParts();
       const peers=[...new Set(d.links.filter(link=>link.kind!=='reference').map(link=>link.key))];
       const openRoom=!outside(key)||(!plant&&peers.some(p=>!outside(p)));
-      if(mode==='territory')changeMode(openRoom?'cutaway':'campus');
+      if(mode==='territory'||mode==='school'||mode==='cabinets')changeMode(openRoom?'cutaway':'campus');
       else if(openRoom&&mode==='campus')changeMode('cutaway');
       else if(plant&&mode==='cutaway')changeMode('campus');
       ++watchRevision;observing=d;previewing=options.preview||null;
@@ -371,13 +371,14 @@
         cooling: [config.cooling, '方案采用' + config.cooling + '。当前工况下，制冷和其他辅助设施合计 ' + number(metrics.average - config.it * config.load / 100) + ' MW。'],
         power: [config.architecture + ' 供配电', '设施设计峰值为 ' + number(metrics.facility) + ' MW，当前工况年均负荷为 ' + number(metrics.average) + ' MW。'],
         campus: ['园区总体方案', number(config.it) + ' MW 设计 IT 功率，采用' + config.architecture + '和' + config.cooling + '。点选模型中的建筑或设备可查看参数。'],
+        school: ['公共变电站原理','在教学模型中查看电压变换、一次设备和二次系统，比较数据中心的 A、B 供电路径。'],
         cabinets: ['清单机房','机柜、U 位和端口根据所选 AIDC 清单分配。可按柜号查看，也可直接选择一台交换机或存储设备。'],
         territory: [project.location.label, '点选区域图中的变电站可查看电压、距场址的直线距离和地图原始记录。']
       };
       const detail = showingStation
         ? [station.name || '未标注站名的变电站', (station.voltage || '电压未标注') + ' · 距场址 ' + distance(station.distanceKm) + (station.source==='manual'?' · 手动录入':' · OSM '+station.id) + (station.lifecycle ? ' · ' + station.lifecycle : '')]
-        : descriptions[mode === 'territory' || mode==='cabinets' ? mode : selected || 'campus'];
-      const campusFocus = Boolean(selected && mode !== 'territory' && mode !== 'cabinets');
+        : descriptions[mode === 'territory' || mode==='cabinets' || mode==='school' ? mode : selected || 'campus'];
+      const campusFocus = Boolean(selected && mode !== 'territory' && mode !== 'cabinets' && mode !== 'school');
       $('scene-detail').hidden = !campusFocus;
       if (campusFocus) {
         $('focus-name').textContent = detail[0];
@@ -395,7 +396,7 @@
       const link = $('object-link');
       link.hidden = !(showingStation && /^https:\/\/(?:www\.)?openstreetmap\.org\//.test(station.url));
       if (link.hidden) link.removeAttribute('href'); else link.href = station.url;
-      objectButtons.forEach(button => button.setAttribute('aria-pressed', String(mode !== 'territory' && mode !== 'cabinets' && selected === button.dataset.object)));
+      objectButtons.forEach(button => button.setAttribute('aria-pressed', String(mode !== 'territory' && mode !== 'cabinets' && mode !== 'school' && selected === button.dataset.object)));
     };
     function selectCampus(key) {
       if (key && !['it','cooling','power'].includes(key)) return;
@@ -406,6 +407,7 @@
     function selectStation(row) {
       station = row ? {...row,distanceKm:GridNearby.distance(project.location.lat,project.location.lon,row.lat,row.lon)} : null;
       gridEditor?.selectStation(station);
+      $('school-station').textContent=station?'已选公网站 · '+(station.name||station.voltage||'变电站'):'可点选地图上的公网站，再查看电压和接线原理。';
       renderDetails();
       for (const button of $('stations').children) button.setAttribute('aria-pressed', String(button.dataset.id === station?.id));
     }
@@ -458,25 +460,46 @@
       cabinetTarget=target||null;
       if(mode!=='cabinets')changeMode('cabinets');else renderCabinetRoom();
     }
+    let school=null,schoolKey='';
+    function closeSchool(){
+      school?.destroy();school=null;schoolKey='';
+    }
+    function showSchool(){
+      if(location.hash!=='#twin/substation')location.hash='twin/substation';
+      else changeMode('school');
+    }
+    function renderSchool(){
+      const scheme=GridConnection.describe(project);
+      const context={stationLabel:station?(station.name||'未标注站名的变电站'):'',voltage:station?.voltage||'',
+        stationSource:station?.source==='manual'?'手动录入':'公开地图',projectStation:scheme.configured?scheme.station:null};
+      const key=JSON.stringify(context);
+      if(!school)school=GridSchool.mount($('school'),{onClose:()=>{location.hash='twin/grid';}});
+      if(key!==schoolKey){school.update(context);schoolKey=key;}
+    }
+    $('school-open').onclick=showSchool;
+    $('school-near').onclick=showSchool;
     function renderScene() {
-      const regional = mode === 'territory', cabinets=mode==='cabinets';
+      const regional=mode==='territory',cabinets=mode==='cabinets',learning=mode==='school';
+      $('school').hidden=!learning;$('grid-school-entry').hidden=!regional;
+      $('school-open').setAttribute('aria-pressed',String(learning));visual.classList.toggle('tw-school-mode',learning);
+      if(!learning&&school)closeSchool();
       $('cabinet-room').hidden=!cabinets;visual.classList.toggle('tw-cabinets',cabinets);
       if(!cabinets&&cabinetKey)closeCabinetRoom();
       $('territory').hidden = !regional;
       $('grid-connection').hidden=!regional;
       visual.classList.toggle('tw-regional',regional);
       visual.querySelector('.tw-drag-hint').lastChild.textContent=regional?'拖动平移 · 滚轮缩放':'拖动旋转 · 滚轮缩放';
-      $('campus').hidden = regional||cabinets;
+      $('campus').hidden = regional||cabinets||learning;
       modeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(mode === btn.dataset.twinMode)));
-      if (cabinets) {
+      if (cabinets||learning) {
         campus?.destroy();campus=null;territory?.destroy();territory=null;
-        renderCabinetRoom();
+        if(learning)renderSchool();else renderCabinetRoom();
       } else if (regional) {
         campus?.destroy();
         campus = null;
         const entering = !territory;
         if(entering)territory=GridTerritory.mount($('territory'),{onSelect:selectStation,onSelectSite:()=>selectStation(null),onPickLocation:onSetLocation});
-        if(!gridEditor)gridEditor=GridConnection.mount($('grid-connection'),{onChange:onGridPlan,onSetLocation,
+        if(!gridEditor)gridEditor=GridConnection.mount($('grid-connection'),{onChange:onGridPlan,onSetLocation,onLearn:row=>{selectStation(row);showSchool();},
           onPickSite:()=>{territory.pickSite();$('territory').scrollIntoView({block:'nearest'});},
           onFocus:row=>{selectStation(row);if(row)territory.focusStation(row);else territory.reset();}});
         updateGrid();
@@ -492,7 +515,7 @@
         campus.setCircuit?.(planner.getCircuit());
         campus.setSelected(selected);
       }
-      if(!observing)$('scene-source').textContent = {campus:campusNote, cutaway:'机柜为代表性示意，规划数量按方案折算',cabinets:'机柜排布按 AIDC 清单生成', territory:'规划距离按场址与站点代表坐标计算，实际线路长度以勘测为准'}[mode];
+      if(!observing)$('scene-source').textContent = {campus:campusNote, cutaway:'机柜为代表性示意，规划数量按方案折算',school:'750/330 kV 通用教学模型',cabinets:'机柜排布按 AIDC 清单生成', territory:'规划距离按场址与站点代表坐标计算，实际线路长度以勘测为准'}[mode];
       planner.renderRoutes(mode);
       if(layoutActive)showLayout(true);
       renderDetails();
@@ -501,18 +524,18 @@
       if (mode !== nextMode) {
         if(nextMode!=='campus')endChoosing();
         if(layoutActive)campus?.setLayoutView(false);
-        if(nextMode==='territory'||nextMode==='cabinets'){
+        if(nextMode==='territory'||nextMode==='cabinets'||nextMode==='school'){
           if(tour.getState().active)tour.close();
           if(!gpuPanel.hidden)forgetGpu();
         }
         if(observing&&!keepObservation)clearObservation();
-        if(mode==='cabinets'&&location.hash.startsWith('#twin/cabinets')){
+        if((mode==='cabinets'&&location.hash.startsWith('#twin/cabinets'))||(mode==='school'&&location.hash==='#twin/substation')){
           const hash=nextMode==='territory'?'#twin/grid':'#twin';
           history.replaceState(history.state,'',hash);
         }
         mode = nextMode;
         if(mode==='cutaway')onPreload?.();
-        if (mode !== 'territory') selectStation(null);
+        if (mode!=='territory'&&mode!=='school') selectStation(null);
         renderScene();
       }
     }
@@ -599,7 +622,7 @@
     showMotion();
     modeButtons.forEach(btn => btn.onclick = () => {if(btn.dataset.twinMode==='cabinets'){if(!location.hash.startsWith('#twin/cabinets'))location.hash='twin/cabinets';else openCabinets(cabinetTarget);return;}if(layoutActive)campus?.setLayoutView(false);if(observing)clearObservation();changeMode(btn.dataset.twinMode);});
     objectButtons.forEach(btn => btn.onclick = () => {
-      if (mode === 'territory'||mode==='cabinets') changeMode('campus');
+      if (mode==='territory'||mode==='cabinets'||mode==='school') changeMode('campus');
       if(observing)clearObservation();
       selectCampus(btn.dataset.object);
       if(btn.dataset.object==='power')observe('sub-transformer');
@@ -619,9 +642,10 @@
     });
     let beforeInspection;
     return {
-      observe,openLayout,openCabinets,leaveCabinets(){if(mode==='cabinets')changeMode('campus');},showGpu,openGrid:()=>changeMode('territory'),startPowerTour:()=>startTour('power',null,false),
-      startCoolingTour:unit=>unit===null?chooseCoolingOrigin():startTour('cooling',unit,false),
+      observe,openLayout,openCabinets,openSchool:()=>changeMode('school'),leaveStudyView(){if(mode==='cabinets'||mode==='school')changeMode('campus');},showGpu,openGrid:()=>changeMode('territory'),startPowerTour:()=>startTour('power',null),
+      startCoolingTour:unit=>unit===null?chooseCoolingOrigin():startTour('cooling',unit),
       getShareHash(){
+        if(mode==='school')return '#twin/substation';
         if(mode==='cabinets')return '#twin/cabinets'+(cabinetTarget?'/'+cabinetTarget:'');
         if(mode==='territory')return '#twin/grid';
         if(gpuTarget){
@@ -635,7 +659,12 @@
         if(!coolingPicker.hidden)return '#twin/cooling-tour';
         return observing?'#twin/device/'+observing.key:tour.getState().active?'#twin/tour':layoutActive?'#twin/layout':rackState?'#twin/rack':'#twin';
       },
-      openRack() {stopForInspection();if(observing)clearObservation(false);changeMode('cutaway');campus?.openRack();},
+      openRack() {
+        tour.close();
+        if(!gpuPanel.hidden)forgetGpu();
+        if(observing)clearObservation(false);
+        changeMode('cutaway');campus?.openRack();
+      },
       async focusEquipment(key) {
         beforeInspection ??= campus?.getViewState?.();
         if(expanded())exitExpanded();
@@ -681,6 +710,7 @@
       pause() {
         endChoosing();
         if(cabinetKey)closeCabinetRoom();
+        if(school)closeSchool();
         tour.close();if(!gpuPanel.hidden)forgetGpu();
         if(layoutActive)campus?.setLayoutView(false);
         clearObservation(false);guide.pause?.();active = false; beforeInspection=null;
