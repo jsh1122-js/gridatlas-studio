@@ -1,7 +1,179 @@
 {
-  "verifiedAt": "2026-11-23",
+  "verifiedAt": "2026-12-06",
   "timezone": "Asia/Shanghai",
   "profiles": [
+    {
+      "id": "sh-35kv-2026-12-04",
+      "title": "上海 35 kV 大工业两部制 · 2026 年 12 月工作日",
+      "date": "2026-12-04",
+      "region": "上海市",
+      "month": "2026-12",
+      "voltage": "35 kV",
+      "tariffSystem": "两部制",
+      "customerClass": "大工业电网代理购电",
+      "dayType": "工作日",
+      "intervals": [
+        {
+          "start": "00:00",
+          "end": "06:00",
+          "period": "低谷",
+          "price": 0.277562
+        },
+        {
+          "start": "06:00",
+          "end": "08:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "08:00",
+          "end": "11:00",
+          "period": "高峰",
+          "price": 1.091324
+        },
+        {
+          "start": "11:00",
+          "end": "18:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "18:00",
+          "end": "19:00",
+          "period": "高峰",
+          "price": 1.091324
+        },
+        {
+          "start": "19:00",
+          "end": "21:00",
+          "period": "尖峰",
+          "price": 1.352891
+        },
+        {
+          "start": "21:00",
+          "end": "22:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "22:00",
+          "end": "24:00",
+          "period": "低谷",
+          "price": 0.277562
+        }
+      ],
+      "energyUnit": "元/kWh",
+      "flatLoadAverage": 0.64811433,
+      "demandCharge": 41.6,
+      "demandChargeUnit": "元/kW·月",
+      "capacityCharge": 26.0,
+      "capacityChargeUnit": "元/kVA·月",
+      "sources": [
+        {
+          "label": "国网上海市电力公司 12 月公示表一 · 网上国网原表公开转载",
+          "url": "https://q6.itc.cn/q_70/images03/20261130/e1b9668aa7e84f9fa9c1fa02f0470e15.png"
+        },
+        {
+          "label": "光伏资讯 11 月 30 日公开转载 · 上海分表",
+          "url": "https://m.sohu.com/a/1108438310_146940"
+        },
+        {
+          "label": "上海市政府 · 沪发改价管〔2022〕50号，分时时段",
+          "url": "https://www.shanghai.gov.cn/gwk/search/content/e2652e3ab7ee49438d6e82af8880b160"
+        },
+        {
+          "label": "上海市发展改革委 · 沪发改价管〔2024〕28号，大工业休息日深谷时段",
+          "url": "https://fgw.sh.gov.cn/fgw_jggl/20240613/c753f8153e15492898c2ea3737ee93d5.html"
+        }
+      ],
+      "note": "执行期为 2026 年 12 月 1 日至 31 日，采用表一常规代理购电价格。19:00 至 21:00 执行尖峰价，12 月普通休息日与工作日时段相同。均价按 24 小时恒负荷计算，基本电费按最大需量或变压器容量另计。"
+    },
+    {
+      "id": "sh-35kv-2026-12-05",
+      "title": "上海 35 kV 大工业两部制 · 2026 年 12 月休息日",
+      "date": "2026-12-05",
+      "region": "上海市",
+      "month": "2026-12",
+      "voltage": "35 kV",
+      "tariffSystem": "两部制",
+      "customerClass": "大工业电网代理购电",
+      "dayType": "休息日",
+      "intervals": [
+        {
+          "start": "00:00",
+          "end": "06:00",
+          "period": "低谷",
+          "price": 0.277562
+        },
+        {
+          "start": "06:00",
+          "end": "08:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "08:00",
+          "end": "11:00",
+          "period": "高峰",
+          "price": 1.091324
+        },
+        {
+          "start": "11:00",
+          "end": "18:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "18:00",
+          "end": "19:00",
+          "period": "高峰",
+          "price": 1.091324
+        },
+        {
+          "start": "19:00",
+          "end": "21:00",
+          "period": "尖峰",
+          "price": 1.352891
+        },
+        {
+          "start": "21:00",
+          "end": "22:00",
+          "period": "平时",
+          "price": 0.626317
+        },
+        {
+          "start": "22:00",
+          "end": "24:00",
+          "period": "低谷",
+          "price": 0.277562
+        }
+      ],
+      "energyUnit": "元/kWh",
+      "flatLoadAverage": 0.64811433,
+      "demandCharge": 41.6,
+      "demandChargeUnit": "元/kW·月",
+      "capacityCharge": 26.0,
+      "capacityChargeUnit": "元/kVA·月",
+      "sources": [
+        {
+          "label": "国网上海市电力公司 12 月公示表一 · 网上国网原表公开转载",
+          "url": "https://q6.itc.cn/q_70/images03/20261130/e1b9668aa7e84f9fa9c1fa02f0470e15.png"
+        },
+        {
+          "label": "光伏资讯 11 月 30 日公开转载 · 上海分表",
+          "url": "https://m.sohu.com/a/1108438310_146940"
+        },
+        {
+          "label": "上海市政府 · 沪发改价管〔2022〕50号，分时时段",
+          "url": "https://www.shanghai.gov.cn/gwk/search/content/e2652e3ab7ee49438d6e82af8880b160"
+        },
+        {
+          "label": "上海市发展改革委 · 沪发改价管〔2024〕28号，大工业休息日深谷时段",
+          "url": "https://fgw.sh.gov.cn/fgw_jggl/20240613/c753f8153e15492898c2ea3737ee93d5.html"
+        }
+      ],
+      "note": "执行期为 2026 年 12 月 1 日至 31 日，采用表一常规代理购电价格。19:00 至 21:00 执行尖峰价，12 月普通休息日与工作日时段相同。均价按 24 小时恒负荷计算，基本电费按最大需量或变压器容量另计。"
+    },
     {
       "id": "sh-35kv-2026-11-16",
       "title": "上海 35 kV 大工业两部制 · 工作日",
