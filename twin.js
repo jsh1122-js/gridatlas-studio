@@ -85,7 +85,7 @@
       }else observe(step.key);
     }
     function userInteracted(event){
-      if(event.target.closest('#tw-power-tour,#tw-tour-open,#tw-cooling-tour-open,#tw-device-cooling-tour,#tw-cooling-picker,#tw-gpu-trace,#tw-gpu-open,.tw-tour-pin,#tw-expand'))return;
+      if(event.target.closest('#tw-power-tour,.tpt-map,#tw-tour-open,#tw-cooling-tour-open,#tw-device-cooling-tour,#tw-cooling-picker,#tw-gpu-trace,#tw-gpu-open,.tw-tour-pin,#tw-expand'))return;
       // A canvas pick runs on pointerup. The subsequent compatibility click
       // belongs to that same gesture and must not pause a newly started tour.
       if(event.type==='click'&&event.detail>0)return;
@@ -186,12 +186,19 @@
         tourKind=kind;tourOrigin=unit;
         // A plan starts a new representative feed. A rack inspection resumes the selected module.
         tourBranch=branch?{yardUnit:branch.yardUnit,feed:branch.lane}:
-          {yardUnit,slot:rackState?.slotId||1,serverNumber:rackState?.serverNumber,gpuNumber:rackState?.gpuNumber};
+          {yardUnit,slot:rackState?.slotId||1,rackIndex:kind==='power'?rackState?.rackIndex:undefined,
+            serverNumber:rackState?.serverNumber,gpuNumber:rackState?.gpuNumber};
         const origin=branch?branch.lane+' 路 · T'+branch.yardUnit+' 代表支路':'';
         if(kind==='cooling')coolingUnit=unit;
         tour.setNarrative(kind,kind==='cooling'?'室外机组 '+String(unit).padStart(2,'0'):origin);
       }
-      return tour.start();
+      const started=tour.start();
+      if(!state.active)started.then(ok=>{
+        if(ok&&tour.getState().active&&!document.fullscreenElement&&!visual.classList.contains('tw-expanded')){
+          visual.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        }
+      });
+      return started;
     }
     $('tour-open').onclick=()=>startTour('power',null);
     $('cooling-tour-open').onclick=()=>{

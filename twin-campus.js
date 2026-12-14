@@ -302,6 +302,40 @@
     // Representative halls retain the selected scheme's rack count and room order.
     m.group('it');
     const pad=.9,w=25,y=-31,d=54;
+    // The impeller alone rotates. Both the roof unit and the room air handler
+    // keep the shroud, motor cap and protective grid on the fixed frame.
+    function axialFan(cx,cy,z,r,rise){
+      const top=z+rise;
+      const radial=(angle,scale,h)=>[cx+Math.cos(angle)*r*scale,cy+Math.sin(angle)*r*scale,top+h];
+      cylinder(cx,cy,z,r,rise,'#687f89','#cad3d3',20);
+      polygon(circle(cx,cy,r*.92,20),top+.01,'#223946');
+      m.rotor([cx,cy]);
+      for(let i=0;i<7;i++){
+        const a=TAU*i/7,blade=(delta,scale,h)=>radial(a+delta,scale,h);
+        face([blade(0,.12,.035),blade(.13,.54,.043),blade(.56,.53,.078),blade(.47,.13,.06)],'#96aab0');
+        face([blade(.13,.54,.043),blade(.01,.85,.041),blade(.36,.86,.079),blade(.56,.53,.078)],'#c3d3d6');
+      }
+      m.rotor(null);
+      for(let i=0;i<5;i++){
+        const a=i*TAU/5;
+        beam(radial(a,.16,.145),radial(a,.98,.115),r*.017,'#6b868f',4);
+      }
+      for(const radius of [.46,.73])for(let i=0;i<16;i++){
+        const a=i*TAU/16,b=(i+1)*TAU/16;
+        face([radial(a,radius-.013,.13),radial(a,radius+.013,.13),
+              radial(b,radius+.013,.13),radial(b,radius-.013,.13)],'#879ca3');
+      }
+      cylinder(cx,cy,top+.025,r*.20,.13,'#526a70','#c9d4d5',12);
+      cylinder(cx,cy,top+.155,r*.105,.025,'#8097a1','#849da4',8);
+    }
+    // Service-face details are shallow relief rather than independent pick targets.
+    function controller(x,y,z,w,tone){
+      box(x,y,z,w,.085,.56,'#233b49','#587580');
+      box(x+.09*w,y+.081,z+.16,.54*w,.025,.30,'#477987');
+      box(x+.13*w,y+.105,z+.34,w*.35,.015,.045,tone);
+      box(x+.13*w,y+.105,z+.23,w*.24,.015,.044,'#97cdda');
+      for(let k=0;k<2;k++)box(x+w*(.71+k*.15),y+.083,z+.32,.08*w,.05,.074,k?'#89a3a4':tone);
+    }
     function roofFan(x,y,z,wide){
       // Raised curb with a dark return-air recess, inspection covers and paired fan rings.
       rect(x-.17,y-.16,wide+.34,3.47,z-.012,'#7c949e');
@@ -526,19 +560,60 @@
               return points.map(m.world);
             }
             if(key==='liquid'){
-              const a=mid-.48,b=mid+.48,level=z+3.76,cold='#54ada9',warm='#ae86aa';
-              const primaryY=rear-.50,secondaryY=rear-.92;
+              const a=mid-.94,b=mid+.94,level=z+3.36,cold='#54ada9',warm='#ae86aa';
+              const primaryY=rear-.68,secondaryY=rear-1.57;
               const primaryCold=[a,primaryY,level],secondaryCold=[a,secondaryY,level];
               const primaryWarm=[b,primaryY,level],secondaryWarm=[b,secondaryY,level];
-              // Two hydraulically separate channels cross the plate bank on either side of its plates.
-              for(let j=0;j<8;j++)box(a-.12+j*.15,secondaryY-.14,level-.24,.052,.70,.43,'#a69171','#d6c39b');
+              // A cutaway plate pack. Distinct pairs of ports serve the gallery
+              // and the rack. Its tie rods are clear of both hydraulic channels.
+              for(let j=0;j<12;j++)box(a+.08+j*.15,secondaryY-.21,level-.57,.070,1.31,1.04,
+                j%2?'#7d978e':'#968877',j%2?'#c9d4d5':'#d6ab79');
+              for(const xx of [a,b]){
+                box(xx-.06,secondaryY-.27,z+2.45,.12,1.43,1.48,'#526d7a','#96aab0');
+                for(const dy of [secondaryY-.17,primaryY+.17])for(const h of [level-.43,level+.40])
+                  beam([xx-.15,dy,h],[xx+.15,dy,h],.064,'#a7b9c1',6);
+              }
+              for(const dy of [secondaryY-.17,primaryY+.17])
+                beam([a,dy,level+.40],[b,dy,level+.40],.045,'#849da4',6);
               waterPipe([primaryCold,primaryWarm],.080,cold);
               waterPipe([secondaryWarm,secondaryCold],.080,warm);
+              const supplyX=px+1.03,returnX=px+bw-1.03,pumpY=py+2.20;
+              for(const [xx,xx2,tone] of [[a,supplyX,cold],[b,returnX,warm]]){
+                // Primary isolation valve and union, with the handwheel facing the aisle.
+                const valve=z+2.69;
+                for(const h of [valve-.23,valve+.16])cylinder(xx,rear+.12,h,.195,.070,'#71868b','#bfcbd0',8);
+                cylinder(xx,rear+.12,valve-.16,.16,.32,'#416773',tone,10);
+                beam([xx,rear+.12,valve],[xx,rear+.37,valve],.059,'#b89068',6);
+                beam([xx,rear+.37,valve],[xx,rear+.425,valve],.15,tone,10);
+                // Flanges and feet sit on the secondary lines themselves.
+                for(const sign of [-1,1]){
+                  const y0=pumpY+sign*.54;
+                  beam([xx2,y0-.052,level],[xx2,y0+.052,level],.225,'#9caeb3',10);
+                  box(xx2-.21,y0-.08,z+2.45,.42,.16,.74,'#596d75','#96aab0');
+                }
+              }
+              // Inline pump on the supply branch and a removable filter on the return branch.
+              cylinder(supplyX,pumpY,level-.20,.405,.395,'#346e73','#78a998',14);
+              cylinder(supplyX,pumpY,level+.195,.36,.075,'#bfcbd0','#d3dcdd',12);
+              cylinder(supplyX,pumpY,level+.27,.26,.53,'#344f5c','#6d818a',12);
+              for(let j=0;j<9;j++){
+                const angle=TAU*j/9;
+                cylinder(supplyX+.268*Math.cos(angle),pumpY+.268*Math.sin(angle),level+.29,.032,.47,'#849da4','#bfcbd0',4);
+              }
+              cylinder(supplyX,pumpY,level+.80,.31,.075,'#719197','#9caeb3',12);
+              cylinder(returnX,pumpY,z+2.53,.30,.99,'#60828c','#a1b6bc',12);
+              cylinder(returnX,pumpY,z+3.52,.36,.11,'#a7b9c1','#d3dcdd',12);
+              box(returnX-.17,pumpY-.05,z+3.63,.34,.10,.065,'#516671');
+              for(const x0 of [supplyX,returnX])
+                cylinder(x0,pumpY,z+2.45,.38,.085,'#72888a','#bfcbd0',10);
+              box(supplyX-.19,pumpY-.18,z+2.53,.38,.36,.64,'#647b83');
               hall.coolingPaths={
                 rackIndex:waterRack.id,profile:waterRack.profile,
                 primarySupply:waterPipe([sockets[0],[a,rear+.12,sockets[0][2]],[a,rear+.12,level],primaryCold],.10,cold),
                 primaryReturn:waterPipe([primaryWarm,[b,rear+.12,level],[b,rear+.12,sockets[1][2]],sockets[1]],.10,warm),
-                secondaryCold,secondaryWarm
+                // Separate gallery exits avoid the old coincident supply/return run.
+                supplyLead:[secondaryCold,[supplyX,secondaryY,level],[supplyX,py+1.02,level]],
+                returnLead:[secondaryWarm,[returnX,secondaryY,level],[returnX,py+.45,level]]
               };
             }else{
               // The facility water passes through the CRAH coil, then returns to the same outdoor unit.
@@ -556,35 +631,75 @@
               for(let k=0;k<3;k++)cylinder(xx,py+bd*.50,z+2.9+k*.3,.36,.13,'#a09279','#c4b89c',9);
               cylinder(xx,py+1.30,z+2.67,.21,.58,'#809497','#bcbbb0',8);cylinder(xx,py+1.30,z+3.03,.28,.10,'#98a8a8','#bec3b9',8);}
           }else if(key==='liquid'){
-            box(px,py,z+.53,bw,bd,2.9,'#558a93','#98b8b2');
-            for(let j=0;j<2;j++){const xx=px+1.35+j*3.03;
-              cylinder(xx,py+bd*.5,z+3.43,.89,.33,'#648c92','#b9c9bc',14);
-              beam([xx,py+bd+.12,z+2.05],[xx,py+bd+.55,z+2.05],.27,j?'#d1a376':'#6dc9bc',8);}
-            box(px+.55,py+bd,z+1.63,1.4,.13,.68,'#234b52');rect(px+.25,py+.18,bw-.5,.21,z+3.45,'#8fd0c2');
+            const rear=py+bd;
+            box(px,py,z+.53,bw,bd,1.92,'#3e636e','#687f86');
+            for(const xx of [px+.10,px+bw-1.94]){
+              box(xx,rear,z+.67,1.84,.072,1.64,'#60838c','#94abb5');
+              controller(xx+.17,rear+.072,z+1.63,1.4,'#78d9cd');
+              for(let j=0;j<4;j++)box(xx+.18,rear+.07,z+.84+j*.14,1.45,.05,.058,'#304b57');
+            }
+            for(const xx of [px,px+bw-.10])for(const yy of [py,rear-.10])
+              box(xx,yy,z+2.45,.10,.10,1.59,'#849da4','#d3dcdd');
+            box(px,py,z+4.04,bw,.105,.10,'#93abb1','#bfcbd0');
+            for(const xx of [px,px+bw-.10])box(xx,py,z+4.04,.10,bd,.095,'#849da4','#c3d3d6');
+            if(!waterRack)box(px,py,z+4.14,bw,bd,.095,'#89a3a4','#c3d3d6');
           }else if(key==='air'){
-            box(px,py,z+.53,bw,bd,2.85,'#708fa1','#adbcc2');
+            box(px,py,z+.53,bw,bd,2.85,'#587681','#adbcc2');
+            for(const xx of [px+.12,px+bw-.25])box(xx,py+.16,z+3.38,.13,bd-.32,.067,'#8298a2','#c9d4d5');
+            for(let j=0;j<9;j++)box(px-.06,py+.33,z+.85+j*.25,.12,bd-.66,.11,'#355869','#92aab5');
             m.group('fan');
             for(let j=0;j<2;j++){const xx=px+bw*(j+.5)/2,yy=py+bd*.5,rr=1.30;
               if(j===0)mark('fan',[xx,yy,z+3.71]);
-              cylinder(xx,yy,z+3.38,rr,.24,'#7f949d','#536977',16);m.rotor([xx,yy]);
-              for(let k=0;k<4;k++){const a=k*TAU/4;polygon([[xx,yy],[xx+Math.cos(a)*rr*.9,yy+Math.sin(a)*rr*.9],[xx+Math.cos(a+.8)*rr*.70,yy+Math.sin(a+.8)*rr*.70]],z+3.64,'#becac6');}m.rotor(null);
-              cylinder(xx,yy,z+3.66,.28,.13,'#506a74','#c5d1cc',10);
-              for(let k=0;k<3;k++){const ang=k*Math.PI/3,dx=Math.cos(ang)*rr,dy=Math.sin(ang)*rr;
-                beam([xx-dx,yy-dy,z+3.75],[xx+dx,yy+dy,z+3.75],.045,'#738a94',4);}
+              axialFan(xx,yy,z+3.38,rr,.24);
             }
             m.group('air');
-            for(let j=0;j<7;j++)box(px+.25+j*.91,py+bd-.02,z+.93,.47,.13,1.72,'#49636e');
+            box(px+.17,py+bd,z+.84,bw-.34,.038,2.18,'#2f4957');
+            for(let j=0;j<26;j++)box(px+.24+j*.26,py+bd+.035,z+.93,.045,.045,1.99,'#748892','#8fa6ad');
+            for(const xx of [px+.07,px+bw-.21])box(xx,py+bd,z+.63,.14,.15,2.65,'#98a7af','#dce2df');
           }else{
             const panels=key==='switchgear'?5:key==='sst'?2:3;
             const side=key==='ups'?'#606e83':key==='sst'?'#5f898a':key==='hvdc'||key==='800v'?'#758997':'#7d8585';
             for(let j=0;j<panels;j++){const xx=px+j*bw/panels,ww=bw/panels-.11;
               box(xx,py,z+.53,ww,bd,3.20,side,'#aab8ba');
-              box(xx+.12,py+bd-.02,z+1.70,Math.max(.23,ww-.23),.10,.63,'#3d525a');
-              box(xx+.18,py+bd+.07,z+2.09,.19,.09,.13,key==='switchgear'?'#edc88a':'#73c8c7');
-              for(let k=0;k<4;k++)rect(xx+.17,py+.55+k*.61,Math.max(.15,ww-.32),.18,z+3.75,'#637985');
+              const yy=py+bd,sw=key==='switchgear';
+              box(xx+.035,yy,z+.59,ww-.07,.08,3.05,'#394e5b','#acbdc3');
+              box(xx+.075,yy+.08,z+2.53,ww-.15,.04,1.06,side,'#9caeb3');
+              controller(xx+ww*.13,yy+.12,z+2.82,ww*.74,sw?'#f6d697':'#78d9cd');
+              if(sw){
+                box(xx+.075,yy+.08,z+.66,ww-.15,.05,1.81,'#687b83','#9caeb3');
+                box(xx+.17,yy+.13,z+1.74,ww-.34,.08,.45,'#243844');
+                box(xx+.26,yy+.21,z+1.84,ww-.52,.12,.13,'#92aab5','#cad3d3');
+                for(let k=0;k<3;k++)box(xx+.17,yy+.13,z+.86+k*.14,ww-.34,.05,.065,'#354952');
+              }else{
+                // Removable power modules with paired extraction handles and louvers.
+                for(let k=0;k<4;k++){
+                  const zz=z+.70+k*.445;
+                  box(xx+.10,yy+.08,zz,ww-.20,.085,.386,'#738d99','#a7b9c1');
+                  for(const dx of [.19,ww-.26])box(xx+dx,yy+.162,zz+.062,.07,.093,.26,'#263c49');
+                  for(let j=0;j<2;j++)box(xx+.36,yy+.165,zz+.09+j*.115,ww-.89,.02,.063,'#253c49');
+                  box(xx+ww-.45,yy+.165,zz+.16,.075,.025,.08,'#78d9cd');
+                }
+              }
+              const ventY=py+bd-1.58;
+              rect(xx+.16,ventY,ww-.32,1.22,z+3.738,'#273c49');
+              for(let k=0;k<6;k++)rect(xx+.16,ventY+.10+k*.19,ww-.32,.074,z+3.752,'#879da5');
+              box(xx+.16,py+.35,z+3.73,ww-.32,.61,.044,'#607585','#93abb1');
+              rect(xx+.25,py+.48,ww-.5,.095,z+3.78,sw?'#f6d697':key==='ups'?'#97cdda':'#78d9cd');
+            }
+            // Cable glands share the exact input and output riser coordinates below.
+            const glands=key==='switchgear'?[[11.42,10.78,.13],[11.9,10.3,.11]]:[[20.2,10.3,.21],[19.5,9.5,.23]];
+            for(const [gx,gy,hh] of glands){
+              cylinder(gx,gy,z+3.73,.25,hh*.55,'#48626c','#849da4',10);
+              cylinder(gx,gy,z+3.73+hh*.55,.187,hh*.45,'#b89068','#cda661',8);
+            }
+            for(let k=0;k<3;k++){
+              box(px-.045,py+.23+k*bd*.32,z+.71,.045,bd*.27,2.76,'#364b57');
+              for(let v=0;v<8;v++)box(px-.079,py+.23+k*bd*.32,z+.91+v*.31,.046,bd*.27,.16,'#637b89','#92aab5');
             }
           }
-          mark(key,key==='air'?[px+bw*.51,py+.30,z+3.39]:[px+bw*.50,py+bd*.52,z+(key==='transformer'?3.55:3.85)]);
+          // Keep the cutaway pump and the lower service panels in the close-up.
+          const focusHeight=key==='transformer'?3.55:key==='liquid'?3.14:3.22;
+          mark(key,key==='air'?[px+bw*.51,py+.30,z+3.39]:[px+bw*.50,py+bd*.58,z+focusHeight]);
         }
         m.group('it');
         // The representative branch is continuous from its source to a particular enclosure.
@@ -721,7 +836,7 @@
           m.trace([[rx+.21,netY,rTop+.55],[rx+.21,netY,tHigh+.52],[dataX,netY,tHigh+.52],[dataX,opticY+.9,tHigh+.52],[opticX+1.05,opticY+.9,tHigh+.52],[opticX+1.05,opticY+.9,z+4.28]],13,.13,'#a78acc');
           // Liquid lines run on a third offset, with separate supply and return terminations at the rack manifold.
           if(waterRack){
-            const exchanger=hall.coolingPaths,level=tHigh-.8;
+            const exchanger=hall.coolingPaths;
             hall.coolingByRack={};
             for(const r of waterRacks)hall.coolingByRack[r.id]={rackIndex:r.id,profile:r.profile,
               primarySupply:exchanger.primarySupply,primaryReturn:exchanger.primaryReturn};
@@ -729,13 +844,16 @@
             const through=(values,start,end)=>[...new Set(values)].filter(v=>(v-start)*(v-end)<=0&&v!==start)
               .sort((a,b)=>end>=start?a-b:b-a);
             for(const isReturn of [false,true]){
+              // A returning row can cross the supply riser in plan view. Keep
+              // the two elevations distinct right up to the rack downcomers.
+              const level=tHigh-(isReturn?.47:.80);
               const hx=isReturn?9.6:9.2,hy=isReturn?7.10:6.75,offset=isReturn?.87:.55;
-              const port=isReturn?exchanger.secondaryWarm:exchanger.secondaryCold;
+              const lead=isReturn?exchanger.returnLead:exchanger.supplyLead,port=lead.at(-1);
               const railX=r=>r.xx+rackW+.93+(isReturn?.27:0),teeY=r=>r.yy+r.depth+offset;
               const rows=waterRacks.map(railX),drawn=new Set();
               for(const r of waterRacks){
                 const sx=railX(r),ty=teeY(r),z=rTop-(isReturn?.82:.55);
-                const path=[port,[port[0],port[1],level],[hx,port[1],level],[hx,hy,level],
+                const path=[...lead,[port[0],port[1],level],[hx,port[1],level],[hx,hy,level],
                   ...through(rows,hx,sx).map(rx=>[rx,hy,level]),
                   ...through(waterRacks.filter(other=>other.row===r.row).map(teeY),hy,ty).map(ry=>[sx,ry,level]),
                   [sx,ty,z],[r.xx+rackW+.01,ty,z]];
@@ -759,7 +877,8 @@
         box(x+.65,header,floor+4.65,w-1.30,.48,.55,'#a87e54','#cda661');
         for(let i=0;i<3;i++)box(x+.74+i*(w-1.8)/3,header+.1,floor+1,.44,.22,3.65,'#879ca1');
         for(let j=0;j<4;j++){
-          const yy=y+3+j*(d-6)/3;
+          // The final portal spans the service aisle rather than the open fan and CDU bays.
+          const yy=j===3?14.58:y+3+j*(d-6)/3;
           box(x+.12,yy,floor+1.0,.36,.36,5.3,'#c6d6d8');box(x+w-.49,yy,floor+1.0,.36,.36,5.3,'#bfced3');
           beam([x+.28,yy+.16,floor+6.15],[x+w-.28,yy+.16,floor+6.15],.135,'#a7c4c8',4);
         }
@@ -780,30 +899,43 @@
       layout.equipment.push(rectFootprint('chiller-'+r+'-'+j,x-.20,y-.20,chW+.40,chD+.40));
       m.group('none');shadow(x-.20,y-.20,chW+.4,chD+.4,.42,'#687c81');
       m.group(key);box(x-.2,y-.2,.43,chW+.4,chD+.4,.48,'#74848a','#a8b7b8');
-      box(x,y,.91,chW,chD,3.0,'#91a4a8','#bdcbc9');
-      box(x-.05,y+chD-.08,3.38,chW+.1,.20,.42,'#b89068','#d6ab79');
+      box(x,y,.91,chW,chD,3.0,'#77919b','#adbcbe');
+      box(x-.05,y+chD-.08,3.52,chW+.1,.20,.26,'#6d818a','#c9d4d5');
+      box(x-.14,y+.18,1.05,chW+.28,chD-.36,.16,'#4d6978','#869ba3');
+      for(const xx of [x-.135,x+chW-.04]){
+        for(const dy of [.10,chD*.5-.09,chD-.27])box(xx,y+dy,1.17,.175,.17,2.79,'#96aab0','#dce2df');
+        box(xx,y+.10,3.40,.175,chD-.20,.18,'#a7b9c1','#d3dcdd');
+      }
+      const faceY=y+chD;
+      for(const [start,w] of [[.055,.49],[.57,.37]]){
+        const xx=x+chW*start,ww=w*chW;
+        box(xx,faceY,1.96,ww,.045,1.43,'#2e4959','#839ba4');
+        box(xx+.055,faceY+.045,2.02,ww-.11,.05,1.31,'#66808c','#97acb5');
+        if(start<.5)controller(xx+ww*.15,faceY+.09,2.48,Math.min(ww*.70,1.65),'#78d9cd');
+        else for(let k=0;k<4;k++)box(xx+.16,faceY+.09,2.23+k*.21,ww-.32,.045,.093,'#304b57');
+      }
       // The two banks of the air-side exchanger occupy the visible service face.
       for(let bank=0;bank<2;bank++){
         const start=y+.54+bank*4.98,depth=4.63;
-        box(x-.06,start,1.32,.12,depth,1.94,'#415b65');
+        box(x-.06,start,1.32,.12,depth,1.94,'#263d47');
+        for(let i=0;i<8;i++){
+          const z0=1.44+i*.24;
+          face([[x-.061,start,z0],[x-.061,start,z0+.06],[x-.061,start+depth,z0+.06],[x-.061,start+depth,z0]],'#56747c');
+        }
         for(let fin=0;fin<10;fin++){
           const fy=start+.20+fin*.46;
-          box(x-.11,fy,1.39,.075,.065,1.79,'#899e9e');
+          box(x-.11,fy,1.39,.075,.065,1.79,'#81969f','#acc0bc');
           if(bank===0&&fin===5)coolingParts[key].exchanger=[x-.11,fy+.0325,2.29];
         }
+        for(const zz of [1.30,3.21])box(x-.13,start,zz,.15,depth,.085,'#788f99','#a7b9c1');
       }
       const rad=Math.min(chW*.40,2.1);
       for(let f=0;f<2;f++){
         const cx=x+chW/2,cy=y+2.72+f*5.2;
-        cylinder(cx,cy,3.9,rad+.13,.42,'#849b9f','#c5af8a',16);
-        polygon(circle(cx,cy,rad*.88,16),4.34,'#415b65');
-        m.rotor([cx,cy]);
-        for(let k=0;k<5;k++){
-          const a=k*TAU/5;
-          polygon([[cx,cy],[cx+Math.cos(a)*rad*.85,cy+Math.sin(a)*rad*.85],[cx+Math.cos(a+.52)*rad*.69,cy+Math.sin(a+.52)*rad*.69]],4.37,'#c3ccc6');
-        }
-        m.rotor(null);
-        cylinder(cx,cy,4.35,rad*.22,.15,'#97afb2','#c0d0ce',10);
+        box(x+.14,cy-2.45,3.91,chW-.28,4.90,.065,'#67808a','#90a5ae');
+        axialFan(cx,cy,3.975,rad+.13,.345);
+        for(const xx of [x+.25,x+chW-.40])for(const off of [-2.26,2.11])
+          rect(xx,cy+off,.15,.15,3.985,'#48626c');
       }
     }
     m.group('cooling');
@@ -835,7 +967,12 @@
           const key='cooling-unit-'+(row*chillCount+j+1),port=[branchX,front,z];
           m.group(key);coolingParts[key][kind]=port;
           utility('chiller-port-'+kind+'-'+row+'-'+j,kind,[taps[j],port],.087,tone);
-          beam(port,[branchX,front+.09,z],.145,tone,10);
+          beam(port,[branchX,front+.11,z],.151,tone,10);
+          beam([branchX,front+.19,z],[branchX,front+.25,z],.151,'#bfcbd0',10);
+          // The valve stems stay on their own short branch, clear of the neighboring pipe.
+          const offset=side?.67:.315;
+          cylinder(branchX,front+offset,z,.039,.224,'#a7b9c1',false,6);
+          box(branchX-.13,front+offset-.036,z+.224,.26,.072,.055,side?'#b47e82':'#458986',side?'#e6a5a8':'#78d9cd');
         }
         m.group('cooling');
       }
@@ -1046,6 +1183,20 @@
     function frontInset(x,y,z,width,height,tone){
       m.face([[x,y,z],[x,y,z+height],[x,y+width,z+height],[x,y+width,z]],tone);
     }
+    function screw(x,y,z,r){
+      m.cylinder(x,y,z,r,.021,'#273d45','#a6b4b8',8);
+      rect(x-r*.71,y-r*.15,r*1.42,r*.30,z+.023,'#29383e');
+      rect(x-r*.15,y-r*.65,r*.30,r*1.30,z+.024,'#29383e');
+    }
+    function capacitor(x,y,z,r,height,tone){
+      m.cylinder(x,y,z,r,height,tone,'#d2d8d6',10);
+      m.cylinder(x,y,z+height,r*.80,.012,'#6b8289','#9caeae',10);
+      for(let j=0;j<3;j++){
+        const a=TAU*j/3,ex=r*Math.cos(a),ey=r*Math.sin(a);
+        m.polygon([[x-.075*ey,y+.075*ex],[x+.075*ey,y-.075*ex],
+          [x+ex*.69+ey*.052,y+ey*.69-ex*.052],[x+ex*.69-ey*.052,y+ey*.69+ex*.052]],z+height+.015,'#4e6068');
+      }
+    }
     item(frameNode);put(frameNode,[4.3,4,9.1]);
     box(0,0,0,10,8,.40,dark,'#82919a');box(0,0,17.66,10,8,.34,'#657b88','#a8b7bf');
     box(9.62,.18,.37,.32,7.64,17.29,'#3a525d','#7c8d93');
@@ -1094,14 +1245,21 @@
       // The edge connector, capacitors and passive tracks stay below the raised power branches.
       box(.36,5.86,powerZ-.04,.25,.76,.15,slot,'#50656b');
       for(let i=0;i<7;i++)rect(.32,5.91+i*.095,.17,.042,powerZ+.115,'#c9a268');
+      const mask=floor+.144;
       for(const x of [-4.25,-3.28,-2.17,-1.20]){
-        for(let k=0;k<4;k++)rect(x+k*.045,1.78,.016,4.19,powerZ-.025,'#397763');
+        for(let k=0;k<4;k++){
+          const tx=x+k*.045;
+          rect(tx,1.78,.016,4.19,mask,'#397763');
+          for(const y of [1.84,5.83])m.polygon(m.circle(tx+.008,y,.016,6),mask+.004,'#ae9464');
+        }
+      }
+      for(const y of [1.29,6.44])for(let i=0;i<5;i++){
+        const x=front+.17+i*1.03;
+        rect(x,y,.90,.133,mask,'#132e2c');
+        for(let n=0;n<7;n++)rect(x+.036+n*.121,y+.03,.083,.073,mask+.004,'#d4a561');
       }
       for(const y of [2.03,3.28,4.35,5.60]){
-        for(const x of [.10,.33]){
-          m.cylinder(x,y,powerZ-.03,.089,.22,body,'#c5cfc9',8);
-          rect(x-.055,y-.009,.11,.018,powerZ+.195,'#68797e');
-        }
+        for(const x of [.10,.33])capacitor(x,y,mask,.091,.216,body);
       }
       for(const x of [-4.4,-3.58,-2.76,-1.94,-1.12,-.30]){
         box(x,1.55,powerZ-.035,.49,.22,.12,'#424a52','#67716e');
@@ -1114,6 +1272,18 @@
           box(-.70,y-.34,powerZ+.175,.68,.68,.06,'#956c45','#ca9f69');
           for(let j=0;j<9;j++)rect(-.665+j*.075,y-.29,.022,.58,powerZ+.24,'#9e7149');
           for(const x of [-1.21,-1.05])box(x,y-.54,powerZ-.03,.09,1.1,.17,'#1f342f','#769777');
+          for(const xx of [-.96,.31])for(const yy of [y-.43,y+.43])screw(xx,yy,mask,.043);
+          for(let k=0;k<10;k++){
+            const yy=y-.48+k*.102;
+            rect(-1.19,yy,.052,.061,powerZ+.144,'#ced2a1');
+            rect(-1.03,yy,.052,.061,powerZ+.144,'#ced2a1');
+          }
+        }
+        // Fine-pitch support components are tied to the PCB instead of hovering over the buses.
+        for(const x of [-4.25,-3.26,-2.16,-1.05])for(let k=0;k<5;k++){
+          const tx=x+.104*k;
+          box(tx,4.035,mask,.071,.20,.069,'#152527','#39474a');
+          for(const ty of [4.039,4.20])rect(tx+.004,ty,.063,.032,mask+.073,'#c6b287');
         }
         // Low-profile chokes on the central regulator strip clear both coolant rails.
         for(let i=0;i<8;i++){
@@ -1138,6 +1308,14 @@
             box(xx,y-.115,powerZ+(side===1?.94:.215),.19,.075,.10,'#1a282b','#4c5e62');
           }
           box(x-1.54,y-.14,powerZ+.10,.12,.29,1.16,'#8999a0',edge);
+          for(let j=0;j<3;j++){
+            frontInset(x-1.551,y-.079,powerZ+.25+j*.28,.16,.15,slot);
+            frontInset(x-1.554,y-.055,powerZ+.268+j*.28,.11,.038,'#efaf62');
+          }
+          for(let j=0;j<9;j++){
+            const xx=x-.80+.24*j;
+            rect(xx,y-.041,.13,.026,powerZ+1.154,'#b99963');
+          }
           gpuLocations[g.id]=[x,y-.14,powerZ+.62];
         }else{
           const x=-3.86+Math.floor(g.index/2)*1.75,y=2.64+(g.index%2)*2.31;
@@ -1148,6 +1326,12 @@
           for(const side of [-1,1]){
             for(let k=0;k<4;k++)box(x+side*.35-.047,y-.32+k*.18,powerZ+.215,.094,.137,.04,'#455057','#62716f');
             for(let k=0;k<7;k++)rect(x-.43+k*.134,y+side*.49-.034,.077,.07,powerZ+.092,'#d2bb84');
+            for(let k=0;k<8;k++){
+              const px=x+side*.53-.025,py=y-.39+k*.102;
+              box(px,py,powerZ+.09,.058,.075,.033,'#654f37','#ae8758');
+              rect(px+.009,py+.008,.043,.018,powerZ+.126,'#d9c4a1');
+            }
+            for(const oy of [-.49,.49])screw(x+side*.524,y+oy,powerZ+.09,.043);
           }
           gpuLocations[g.id]=[x,y,powerZ+.285];
         }
@@ -1165,12 +1349,18 @@
       }
       box(.65,serverYMin,bottom,6.70,serverYMax-serverYMin,high,'#536d76','#8da2a7');
       box(.50,serverYMin+.07,bottom+.044,.16,serverYMax-serverYMin-.14,high-.075,'#304b56','#a8b4b6');
-      for(let j=0;j<7;j++)frontInset(.487,serverYMin+.51+j*.46,bottom+high*.30,.32,high*.36,'#11252f');
+      for(let j=0;j<7;j++){
+        const y=serverYMin+.51+j*.46;
+        frontInset(.487,y,bottom+high*.24,.32,high*.5,'#11252f');
+        for(let i=1;i<=3;i++)frontInset(.482,y+.014,bottom+high*(.24+i*.115),.292,high*.036,'#506875');
+      }
       for(let j=0;j<2;j++){
         const port=serverYMin+3.84+j*.48;
         box(.42,port,bottom+high*.21,.09,.38,high*.54,'#768992','#afc3c7');
         frontInset(.413,port+.036,bottom+high*.275,.30,high*.39,slot);
         frontInset(.408,port+.07,bottom+high*.28,.062,high*.12,j?'#84d7b8':'#ffc46e');
+        for(let k=0;k<5;k++)frontInset(.408,port+.057+.049*k,bottom+high*.568,.028,high*.068,'#d4b27f');
+        frontInset(.407,port+.14,bottom+high*.278,.16,high*.08,'#6f91a5');
       }
       for(const yy of [serverYMin+.18,serverYMax-.34])box(.36,yy,bottom+high*.13,.16,.13,high*.62,'#9eafb1','#c4cfc9');
       box(.43,serverYMax-.62,bottom+high*.58,.04,.15,Math.max(.05,high*.15),'#83cfc4');
@@ -1189,51 +1379,112 @@
     // Distinct power-supply bays, retention handles, contacts and perforated enclosure panels.
     const slots=t.modules,rows=Math.ceil(slots.length/2),rackY0=1.20,slotW=2.78;
     const upper=17.28,room=5.52,step=room/rows,slotH=Math.min(1.95,step-.18);
-    const moduleLoc={},moduleInputs={};
+    const moduleLoc={},moduleInputs={},moduleBounds={},moduleDetails={};
     function fanGrille(y,z,radius){
       // Each blade has a pitched leading edge. The guards, fan and housing are all on the moving module.
       const polar=(x,r,a)=>[x,y+radius*r*Math.cos(a),z+radius*r*Math.sin(a)];
-      beam([.247,y,z],[.215,y,z],radius,slot,16);
+      beam([.247,y,z],[.215,y,z],radius,'#12222b',20);
       for(let i=0;i<7;i++){
         const a=i*TAU/7;
-        m.face([polar(.19,.18,a),polar(.21,.89,a-.28),polar(.18,.96,a-.66),polar(.16,.23,a-.73)],'#6b808a');
+        m.face([polar(.18,.19,a),polar(.21,.94,a-.28),polar(.178,.94,a-.61),polar(.165,.22,a-.73)],'#556976');
+        m.face([polar(.18,.19,a),polar(.21,.94,a-.28),polar(.191,.95,a-.35),polar(.162,.24,a-.21)],metal);
       }
-      beam([.187,y,z],[.133,y,z],radius*.27,metal,10);
-      for(const offset of [-.55,0,.55]){
-        const dz=radius*offset,dy=radius*Math.sqrt(1-offset*offset);
-        beam([.12,y-dy,z+dz],[.12,y+dy,z+dz],.021,edge,5);
+      beam([.187,y,z],[.14,y,z],radius*.25,metal,12);
+      beam([.14,y,z],[.13,y,z],radius*.16,'#244050',10);
+      for(const [r,w,tone] of [[1,.072,'#293f4a'],[.928,.036,metal],[.60,.03,'#a0b4be']]){
+        for(let i=0;i<20;i++){
+          const a=i*TAU/20,b=a+TAU/20;
+          m.face([polar(.147,r,a),polar(.147,r,b),polar(.128,r-w,b),polar(.128,r-w,a)],tone);
+        }
       }
+      for(let j=0;j<4;j++)beam(polar(.12,.19,TAU*j/4+.785),polar(.12,1,TAU*j/4+.785),.018,edge,4);
+    }
+    // The open top is a sectional model. The board, front bezel and both shell rails slide
+    // with the selected power module; its fixed mating connector stays on the shelf.
+    function moduleSection(md,yy,zz,lid,left){
+      const base=zz+.05,baseH=.095,floor=base+baseH,pcb=floor+.067,roomH=lid-pcb;
+      const lip='#7e929f',skin='#647f8e',face='#9fb2b8',alloy='#b6cbd4';
+      box(.41,yy+.04,base,5.76,slotW-.08,baseH,skin,face);
+      for(const y of [yy+.04,yy+slotW-.115]){
+        box(.41,y,floor,5.76,.075,lid-floor,skin,alloy);
+        const outside=y>yy+1?y+.077:y-.018;
+        for(let i=0;i<3;i++)box(.82,outside,pcb+roomH*(.12+i*.138),3.16,.019,.030,lip,face);
+        for(let i=0;i<11;i++)box(4.20+i*.134,outside,pcb+roomH*.17,.064,.02,roomH*.51,'#334d5b');
+        box(.51,y-.012,lid-.006,5.58,.091,.037,'#596975',edge);
+      }
+      box(.41,yy+.114,floor,.61,slotW-.228,lid-floor,'#455d68',face);
+      box(4.96,yy+.114,floor,1.21,slotW-.228,lid-floor,'#3b4c55',face);
+      for(const y of [yy+.11,yy+slotW-.29])box(1.02,y,lid-.073,3.94,.18,.073,lip,face);
+      box(1.02,yy+.145,floor,3.94,slotW-.29,.067,'#203a38','#24533f');
+      for(let i=0;i<4;i++)for(const y of [yy+.34,yy+1.47])rect(.53+i*.124,y,.058,.89,lid+.008,'#2c4755');
+      for(const x of [.74,5.89])for(const y of [yy+.21,yy+slotW-.21])screw(x,y,lid,.065);
+      for(let k=0;k<7;k++)rect(5.06+k*.13,yy+.37,.081,.43,lid+.005,'#395661');
+      rect(5.04,yy+1.03,.91,1.30,lid+.005,'#d8e1df');
+      for(let k=0;k<8;k++)rect(5.10+k*.099,yy+1.11,.034,k%2?.78:1.03,lid+.009,'#42525a');
+      const near=left?.69:slotW-.69,far=slotW-near;
+      const y=yy+near,opposite=yy+far;
+      // Paired converters share a fin stack. AC and DC input stages use distinct components.
+      for(const offset of [-.19,0,.19])rect(1.04,y+offset,3.88,.046,pcb+.005,'#b38349');
+      for(let j=0;j<2;j++){
+        const x=1.21+j*.47;
+        box(x,y-.24,pcb,.38,.48,roomH*.51,'#20333d',t.isDC?'#6493ac':'#c9974d');
+        for(let i=0;i<4;i++)rect(x+.034+i*.083,y-.20,.035,.4,pcb+roomH*.51+.004,'#5b4931');
+      }
+      for(const x of [1.40,1.93])capacitor(x,opposite,pcb,.215,roomH*.84,'#153049');
+      box(1.12,yy+1.11,pcb,1.06,.54,roomH*.43,'#405462','#637987');
+      for(let i=0;i<6;i++)box(1.15+i*.17,yy+1.13,pcb+roomH*.43,.076,.5,roomH*.38,lip,alloy);
+      box(2.32,yy+.47,pcb,1.07,1.84,roomH*.23,'#102934','#3e4f51');
+      box(2.35,yy+.59,pcb+roomH*.23,1.01,1.60,roomH*.46,'#8f5e32','#c7934c');
+      for(let i=0;i<9;i++){
+        const x=2.39+i*.108;
+        box(x,yy+.55,pcb+roomH*.24,.075,1.68,roomH*.48,'#9d502d','#e7a360');
+      }
+      for(const offset of [.56,1.27,1.98])box(2.29,yy+offset,pcb+roomH*.73,1.13,.233,roomH*.12,'#283639','#465960');
+      for(const x of [3.64,4.02,4.4,4.78])capacitor(x,opposite,pcb,.15,roomH*.59,'#354751');
+      for(let i=0;i<4;i++){
+        const x=3.54+i*.348;
+        box(x,y-.24,pcb,.255,.48,.17,'#172626','#35414a');
+        rect(x+.025,y-.175,.205,.32,pcb+.174,'#9c9d89');
+      }
+      box(3.53,yy+1.09,pcb,1.33,.58,roomH*.27,'#3c4b55',lip);
+      for(let j=0;j<8;j++)box(3.55+j*.166,yy+1.11,pcb+roomH*.27,.072,.54,roomH*.61,lip,edge);
+      const corners=[];
+      for(const x of [.19,5.15])for(const y of [yy,yy+slotW])for(const z of [base,lid])corners.push(m.world([x,y,z]));
+      moduleBounds[md.id]=corners;
+      moduleDetails[md.id]={
+        coil:m.world([2.83,yy+1.375,pcb+roomH*.85]),
+        cap:m.world([1.4,opposite,pcb+roomH*.84]),
+        fin:m.world([4.08,yy+1.38,pcb+roomH*.88])
+      };
     }
     for(const md of slots){
       const j=md.index,yy=rackY0+(j%2)*2.90,zz=upper-(Math.floor(j/2)+1)*step+.06;
       item(frameNode);box(.63,yy-.05,zz-.14,7.3,slotW+.10,.14,'#536873',metal);
       box(6.35,yy+.05,zz,1.25,slotW-.10,slotH,'#394f5c','#6f858c');
       item(md,8);put(md,[.31,yy+slotW*.50,zz+slotH*.53]);moduleLoc[md.id]=[.24,yy+slotW*.53,zz+slotH*.5];
-      box(.41,yy+.04,zz+.05,5.76,slotW-.08,slotH-.09,'#7a8d94','#adbcc1');
-      box(.245,yy,zz,.23,slotW,slotH,'#657e87','#c4cece');
+      box(.245,yy,zz,.23,slotW,slotH,'#405764','#a0afb6');
       const left=md.feed==='A',inputY=moduleLoc[md.id][1]+(left?-.75:.62);
       const inputZ=moduleLoc[md.id][2]-.13,feedColor=left?'#e7a85b':'#78c1dc';
       moduleInputs[md.id]=[.25,inputY,inputZ];
       box(.16,inputY-.28,inputZ-.25,.105,.56,.50,'#283943','#435764');
       frontInset(.145,inputY-.20,inputZ-.16,.40,.32,'#0c171c');
       for(const offset of [-.105,.105])frontInset(.135,inputY+offset-.023,inputZ-.08,.046,.16,'#dbb269');
-      fanGrille(yy+(left?1.61:.91),zz+slotH*.47,Math.min(.52,slotH*.32));
-      const lid=zz+slotH-.035;
-      for(let k=0;k<11;k++){
-        for(const dy of [.33,1.53])rect(.95+k*.41,yy+dy,.18,.90,lid,'#344e5a');
+      if(!t.isDC)frontInset(.135,inputY-.024,inputZ+.023,.048,.104,'#d2b385');
+      for(const x of [yy+.081,yy+slotW-.081])for(const z of [zz+.11,zz+slotH-.11]){
+        beam([.249,x,z],[.202,x,z],.052,'#abbcc2',6);
+        frontInset(.198,x-.028,z-.006,.056,.012,slot);
       }
-      for(const y of [yy+.12,yy+slotW-.18])box(.55,y,lid-.005,5.4,.067,.043,'#526670',edge);
-      for(const x of [.77,5.78])for(const y of [yy+.26,yy+slotW-.26])m.cylinder(x,y,lid,.071,.032,'#43545a',metal,6);
-      rect(5.32,yy+.65,.59,1.42,lid,'#d8e1df');
-      for(let k=0;k<5;k++)rect(5.39+k*.088,yy+.75,.042,k%2?.75:1.14,lid+.009,'#42525a');
-      const hy=yy+slotW-.52,hz=zz+slotH*.25,hh=slotH*.48;
+      fanGrille(yy+(left?1.61:1.125),zz+slotH*.47,Math.min(.52,slotH*.32));
+      const lid=zz+slotH-.035;
+      moduleSection(md,yy,zz,lid,left);
+      const hy=yy+(left?slotW-.375:.375),hz=zz+slotH*.25,hh=slotH*.48;
       beam([.19,hy,hz],[-.035,hy,hz],.076,'#cfcec2',6);
       beam([-.035,hy,hz],[-.035,hy,hz+hh],.076,'#c6c8bf',6);
       beam([-.035,hy,hz+hh],[.19,hy,hz+hh],.076,'#c6c8bf',6);
-      box(.09,yy+.15,zz+slotH-.26,.16,.50,.12,feedColor);
+      box(.09,inputY-.27,zz+slotH-.26,.16,.54,.12,feedColor);
       box(.07,hy-.14,zz+.12,.18,.28,.15,'#2d414f',feedColor);
       frontInset(.055,hy-.10,zz+.15,.20,.09,feedColor);
-      box(.19,yy+1.0,zz+slotH-.23,.055,.17,.09,'#98d7c0');
+      box(.19,yy+1.19,zz+slotH-.23,.055,.13,.09,'#98d7c0');
       for(let k=0;k<4;k++)box(6.17,yy+.44+k*.43,zz+slotH*.30,.18,.18,slotH*.29,'#bd9c65',metal);
     }
     const buses=t.buses||[];
@@ -1286,7 +1537,10 @@
         wire(e,[[.91,6.64,busZ],[.85,6.64,busZ],[.85,6.64,zz],[.64,6.86,zz],dst],.057,'#9f9787');
       }else if(from.kind==='server'&&to.kind==='gpu'&&gpuLocations[to.id]){
         const dst=gpuLocations[to.id],src=serverPorts[from.id],plane=low+from.index*unitH+.255;
-        const lane=6.33-to.index*.105,x=dst[0]-.72-(pcie?0:.17*(to.index%2));
+        // Route the outermost pad along the outer lane. A lower lane can never
+        // cross a longer run on the same board plane.
+        const index=pcie?t.perServer-1-to.index:(to.index^1);
+        const lane=6.33-index*.128,x=dst[0]-.68-(pcie?.146*to.index:.12*(to.index%2));
         const regZ=pcie?dst[2]-.16:plane+.18;
         item(to);
         // The regulator beside this package is drawn on the PCIe card or on the NVL tray board.
@@ -1294,10 +1548,11 @@
           box(x-.14,dst[1]+.012,regZ-.11,.28,.09,.23,'#6c6854','#b4a17b');
           box(x+.18,dst[1]+.038,regZ-.10,.18,.065,.17,'#343e43','#606969');
         }else{
-          box(x-.14,dst[1]-.14,plane,.28,.28,.18,'#676a60','#a79774');
-          box(x+.16,dst[1]-.10,plane,.17,.20,.08,'#343f41','#61716b');
+          box(x-.116,dst[1]-.14,plane-.02,.232,.28,.195,'#4b5550','#a79774');
+          rect(x-.084,dst[1]-.090,.168,.18,regZ-.002,'#48534b');
+          for(let i=0;i<4;i++)rect(x-.082+i*.045,dst[1]-.072,.019,.144,regZ+.001,'#db9b55');
         }
-        wire(e,[src,[.37,src[1],src[2]],[.37,lane,plane],[x,lane,plane],[x,dst[1],plane],[x,dst[1],regZ],[x+.17,dst[1],regZ],[dst[0],dst[1],regZ],dst],request.dualGpuId ? .057 : .035,'#d6a76d');
+        wire(e,[src,[.37,src[1],src[2]],[.37,lane,plane],[x,lane,plane],[x,dst[1],plane],[x,dst[1],regZ],[x+.17,dst[1],regZ],[dst[0],dst[1],regZ],dst],request.dualGpuId ? .049 : .035,'#d6a76d');
       }
     }
     // In the unfolded inspection view the tray hoses remain attached to their modeled
@@ -1335,6 +1590,12 @@
         for(const tray of servers){
           const z=low+tray.index*unitH+(isReturn?.44:.24);
           beam([tap[0]-.24,tap[1],z],[tap[0],tap[1],z],.105,'#98aaad',8);
+          beam([tap[0]-.17,tap[1],z],[tap[0]-.225,tap[1],z],.128,'#bea773',6);
+          if(tray!==server)beam([tap[0]-.22,tap[1],z],[tap[0]-.26,tap[1],z],.088,slot,8);
+        }
+        for(const z of [1.05,5.6,11.63,15.95]){
+          beam([tap[0],tap[1],z],[tap[0],tap[1],z+.086],.165,metal,10);
+          box(9.93,tap[1]-.09,z,tap[0]-9.93,.18,.084,body,metal);
         }
         return path;
       }
@@ -1349,6 +1610,11 @@
         item(n);beam([p[0]-.13,p[1],p[2]],[p[0]+.13,p[1],p[2]],.13,'#afbbb4',8);
         beam([p[0]-.07,p[1],p[2]],[p[0]+.02,p[1],p[2]],.145,brass,8);
         beam([p[0]-.20,p[1],p[2]],[p[0]-.12,p[1],p[2]],.11,n===hoseS?cold:warm,8);
+        for(const dx of [-.25,.20]){
+          beam([p[0]+dx,p[1],p[2]],[p[0]+dx+.055,p[1],p[2]],.115,'#91a4aa',6);
+          beam([p[0]+dx-.016,p[1],p[2]],[p[0]+dx,p[1],p[2]],.112,slot,10);
+        }
+        beam([p[0]+.13,p[1],p[2]],[p[0]+.19,p[1],p[2]],.105,n===hoseS?cold:warm,10);
       }
       // Two separate common headers have one tee per plate. Take only the prefix
       // ending at that plate, so a branch never detours to a neighboring GPU.
@@ -1373,17 +1639,31 @@
         const plate=fitting(g,'CP',g.label+' 冷板','supply','gpu',[x,y,channel]);
         plate.gpuNumber=g.number;
         item(plate);
-        box(x-.48,y-.45,z,.96,.90,.045,'#985b35','#d7a36d');
-        box(x-.45,y-.42,z+.045,.90,.84,.027,'#a26943','#945f42');
-        for(const edgeY of [y-.405,y+.37])box(x-.43,edgeY,z+.072,.86,.035,.084,'#aa7650','#e6b888');
+        // Exposed copper section with an insulating perimeter gasket and two
+        // staggered baffles. The visible cutaway retains the GPU's pick footprint.
+        const outline=(w,h,c)=>[[x-w+c,y-h],[x+w-c,y-h],[x+w,y-h+c],[x+w,y+h-c],
+          [x+w-c,y+h],[x-w+c,y+h],[x-w,y+h-c],[x-w,y-h+c]];
+        m.prism(outline(.48,.45,.091),z,.038,'#88492b','#db9a60');
+        m.prism(outline(.46,.43,.086),z+.038,.016,'#23323b','#40535b');
+        m.prism(outline(.443,.413,.079),z+.054,.018,'#945c35','#955b3b');
+        for(const edgeY of [y-.406,y+.37])box(x-.352,edgeY,z+.072,.704,.036,.084,'#aa7650','#e6b888');
+        for(let i=0;i<11;i++)for(const offset of [-.327,.268]){
+          box(x-.285+i*.055,y+offset,z+.072,.022,.061,.046,'#a96534','#f3b776');
+        }
+        for(const end of [-1,1])box(x+end*.417-.019,y-.132,z+.072,.038,.264,.081,'#a36a44','#d9a86a');
         for(const dx of [-.375,.375])for(const dy of [-.315,.315]){
-          m.cylinder(x+dx,y+dy,z+.072,.049,.054,'#47555d','#c1ceca',6);
-          rect(x+dx-.027,y+dy-.008,.054,.016,z+.13,'#46555d');
+          m.cylinder(x+dx,y+dy,z+.072,.058,.049,'#344650','#e5bb89',8);
+          screw(x+dx,y+dy,z+.121,.045);
         }
         for(const side of [-1,1]){
           const portX=x+side*.40,portY=y-side*.21;
           // A cut section exposes the inlet and outlet with a metal compression collar.
-          beam([portX,portY,channel],[portX+side*.11,portY,channel+.014],.078,brass,8);
+          const outer=side<0?[sx+.09,y+.21,deck]:[rx-.09,y-.21,boardR[2]];
+          const joint=d=>[portX+side*d,portY,channel+(outer[2]-channel)*d/Math.abs(outer[0]-portX)];
+          beam(joint(0),joint(.074),.077,brass,6);
+          beam(joint(.074),joint(.098),.071,slot,10);
+          beam(joint(.098),joint(.115),.073,edge,10);
+          beam(joint(.115),joint(.127),.066,side<0?cold:warm,10);
           box(x+(side===1?-.31:-.115),y+side*.106-.021,z+.072,.425,.042,.078,'#bd7a4c','#e3b07d');
         }
         const mid=[x,y,channel],sTee=supplyTee(sx),rTee=returnTee(rx);
@@ -1395,6 +1675,11 @@
         const outlet=fitting(g,'CP-OUT',g.label+' 冷板回液支管','return','gpu',ret[4]);
         inlet.gpuNumber=outlet.gpuNumber=g.number;
         tube(inlet,supply,.044,cold);tube(outlet,ret,.044,warm);
+        for(const [part,port,run] of [[inlet,supply[0],1],[outlet,ret.at(-1),-1]]){
+          item(part);
+          beam([port[0],port[1],port[2]],[port[0],port[1]-run*.087,port[2]],.068,metal,8);
+          beam([port[0],port[1]-run*.083,port[2]],[port[0],port[1]-run*.109,port[2]],.061,slot,8);
+        }
         branches[g.id]={plate,returnIds:[plate.id,outlet.id,...hotHeaderIds.slice(0,rTee.length-1),hoseR.id,manifoldR.id],chipSupply:worldPath([...sTee,...supply.slice(1)]),
           chipReturn:worldPath([...ret,...rTee.slice(0,-1).reverse()])};
       }
@@ -1407,7 +1692,7 @@
     const extractionVector=[-size[0]*.54,0,0],palette=new Uint8Array(256*4);
     let priorPath,priorStep,priorGpu;
     const geometry={vertices:new Float32Array(m.buffer),faces:m.faces,assets,anchors,edgePoints,cooling,boardBounds,center,size,grid,perLane,frontYaw:-Math.PI/2,hinge:hinges[0],hinges,
-      extractionVector,selectedIndex:0,selectedId:null,ownerRow:rack.rowIndex,rowRole:0,rowLocal:map.get(t.rowdist.id),doorId:doorNode.id,palette,stateVersion:0,
+      extractionVector,moduleBounds,moduleDetails,selectedIndex:0,selectedId:null,ownerRow:rack.rowIndex,rowRole:0,rowLocal:map.get(t.rowdist.id),doorId:doorNode.id,palette,stateVersion:0,
       updateState(rig){
         if(geometry.stateVersion&&priorPath===rig.highlight&&priorStep===rig.highlightStep&&priorGpu===rig.dualGpuId&&geometry.selectedId===rig.selectedId)return;
         priorPath=rig.highlight;priorStep=rig.highlightStep;priorGpu=rig.dualGpuId;geometry.selectedId=rig.selectedId;geometry.selectedIndex=map.get(rig.selectedId)||0;
@@ -2006,10 +2291,14 @@
     }
     function preparePowerTour(settings={}){
       if(dirty||!model)rebuild();
-      const hall=model.getPowerTour(settings,openIndex);
+      const target=model.plan.dims[openIndex];
+      const rackIndex=settings.rackIndex??target?.coolingPaths?.rackIndex;
+      const hall=model.getPowerTour({...settings,rackIndex},openIndex);
       if(!hall)return [];
       const branch={hallIndex:openIndex,rackIndex:hall.rackIndex,slot:hall.slot};
-      const cabinet=rackView.getJourneyPlan({...branch,serverNumber:settings.serverNumber,gpuNumber:settings.gpuNumber})||rackView.getJourneyPlan(branch);
+      const shared=hall.profile!=='pcie';
+      const cabinet=rackView.getJourneyPlan({...branch,serverNumber:settings.serverNumber??(shared?9:undefined),
+        gpuNumber:settings.gpuNumber??(shared?2:1)})||rackView.getJourneyPlan(branch);
       if(!cabinet)return [];
       const inside=cabinet.stops.filter(s=>s.key!=='rowdist').map(s=>({...s,title:s.label,text:s.description,scope:'rack'}));
       const stops=[...hall.stops,...inside];
@@ -2140,7 +2429,13 @@
     }
     function followPowerTour(request){
       if(request.signal.aborted||!setTourStop(request.step))return Promise.resolve(false);
-      return tourCamera.play(request,tourView(request.step));
+      const view=tourView(request.step);
+      const part=request.part;
+      if(part){
+        view.zoom=clamp(view.zoom*part.gain,.7,820);
+        if(part.overhead)view.pitch=Math.max(view.pitch,.98);
+      }
+      return tourCamera.play(part?{...request,station:request.step,step:part}:request,view);
     }
     function inspectTourLoad(step){
       if(tourPlan?.kind==='cooling'&&step.scope==='hall'&&step.key==='rack'&&tourPlan.stops.includes(step)){

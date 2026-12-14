@@ -23,9 +23,11 @@
     const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('aria-hidden','true');svg.classList.add('tw-tour-rail');
     function node(kind,cls){const n=document.createElementNS(svgNS,kind);n.setAttribute('class',cls);svg.append(n);return n;}
     const shadow=node('path','tw-tour-shadow'),rail=node('path','tw-tour-conductor'),lit=node('path','tw-tour-passed'),internal=node('path','tw-tour-transfer');
+    const leader=node('path','tw-tour-leader');
+    leader.setAttribute('stroke','#c7e3ef');leader.setAttribute('stroke-width','1.1');leader.setAttribute('opacity','.8');
     const ring=node('circle','tw-tour-glow'),dot=node('circle','tw-tour-charge');ring.setAttribute('r','7.5');dot.setAttribute('r','3.8');
     const label=document.createElement('button');label.type='button';label.className='tw-tour-pin';label.hidden=true;
-    label.onclick=e=>{e.stopPropagation();if(scene)onInspect(scene.step);};
+      label.onclick=e=>{e.stopPropagation();if(scene)onInspect(scene.station);};
     const network=document.createElementNS(svgNS,'svg');network.classList.add('tw-gpu-network');
     network.setAttribute('aria-hidden','true');network.style.display='none';
     const networkPaths=['power','cooling'].map(kind=>['conductor','transfer'].map(type=>{
@@ -73,21 +75,22 @@
       if(clear){scene=null;svg.style.display='none';label.hidden=true;delete host.dataset.tourStep;delete host.dataset.tourMedium;}
       requestDraw();
     }
-    function play({step,fromFraction=0,onProgress,signal,reducedMotion},view){
+    function play({step,station=step,fromFraction=0,onProgress,signal,reducedMotion,speed=1},view){
       halt(true);
       if(signal.aborted||!step.points?.length)return Promise.resolve(false);
       const path=measure(step.points),start=pose(),from=clamp(fromFraction,0,1);
       const target=path.sample(from).point,dist=Math.hypot(target[0]-start.fx,target[1]-start.fy,target[2]-start.fz);
       const samePose=dist<.001&&Math.abs(Math.log(view.zoom/start.zoom))<.01&&Math.abs(view.pitch-start.pitch)<.01&&Math.cos(view.yaw-start.yaw)>.9999;
-      const approach=reducedMotion||(step.medium&&samePose)?0:clamp(350+Math.min(280,dist*9)+Math.abs(Math.log(view.zoom/start.zoom))*110,350,1050);
-      const duration=reducedMotion?0:clamp(1750+Math.sqrt(path.length)*390,1800,5700)*(1-from);
+      const approach=reducedMotion||samePose?0:clamp(350+Math.min(280,dist*9)+Math.abs(Math.log(view.zoom/start.zoom))*110,350,1050)/Math.sqrt(speed);
+      const duration=reducedMotion?0:clamp(1750+Math.sqrt(path.length)*390,1800,5700)*(1-from)/speed;
       const desiredYaw=start.yaw+Math.atan2(Math.sin(view.yaw-start.yaw),Math.cos(view.yaw-start.yaw));
-      scene={step,path,at:from};host.dataset.tourStep=step.key;svg.style.display='';label.textContent=step.title;
+      scene={step,station,path,at:from};host.dataset.tourStep=step.key;svg.style.display='';label.textContent=step.title;
       if(step.medium)host.dataset.tourMedium=step.medium;
       label.setAttribute('aria-label','停下查看'+step.title);
       const promise=new Promise(resolve=>{
         const cancel=()=>halt(false);
-        motion={approach,duration,start,from,view:{...view,yaw:desiredYaw},started:null,signal,cancel,resolve,onProgress};
+        const retreat=dist>2?Math.min(1.8,Math.log1p(dist*Math.min(view.zoom,start.zoom)/115)):0;
+        motion={approach,duration,start,from,retreat,view:{...view,yaw:desiredYaw},started:null,signal,cancel,resolve,onProgress};
         signal.addEventListener('abort',cancel,{once:true});
       });requestDraw();return promise;
     }
@@ -100,7 +103,7 @@
       scene.at=at;m.onProgress?.(at);
       const lerp=(a,b)=>a+(b-a)*blend;
       const current={yaw:lerp(m.start.yaw,m.view.yaw),pitch:lerp(m.start.pitch,m.view.pitch),
-        zoom:Math.exp(lerp(Math.log(m.start.zoom),Math.log(m.view.zoom))),fx:lerp(m.start.fx,point[0]),fy:lerp(m.start.fy,point[1]),fz:lerp(m.start.fz,point[2])};
+        zoom:Math.exp(lerp(Math.log(m.start.zoom),Math.log(m.view.zoom))-m.retreat*4*blend*(1-blend)),fx:lerp(m.start.fx,point[0]),fy:lerp(m.start.fy,point[1]),fz:lerp(m.start.fz,point[2])};
       if(progress===1&&blend===1)settle(true);
       return current;
     }
@@ -121,12 +124,17 @@
       }
       for(const n of [ring,dot]){n.setAttribute('cx',p[0]);n.setAttribute('cy',p[1]);}
       label.hidden=end[0]<5||end[0]>cam.width-5||end[1]<5||end[1]>cam.height-6;
+      leader.setAttribute('d','');
       if(!label.hidden){
         const limit=Math.min(scene.step.medium?260:170,cam.width*.76);
         label.style.maxWidth=limit+'px';
         const half=Math.min(limit,scene.step.title.length*13+22)/2+4;
         const space=end[1]>cam.height-145?43:0;
-        label.style.left=clamp(end[0],half,cam.width-half-space)+'px';label.style.top=clamp(end[1]-23,17,cam.height-17)+'px';
+        const dx=end[0]>cam.width*.55?-1:1,dy=end[1]<cam.height*.31?1:-1;
+        const x=clamp(end[0]+dx*Math.min(110,cam.width*.23),half,cam.width-half-space);
+        const y=clamp(end[1]+dy*Math.min(88,cam.height*.2),19,cam.height-19);
+        label.style.left=x+'px';label.style.top=y+'px';
+        leader.setAttribute('d',line([end,[x,y]]));
       }
     }
     return {play,tick,draw,halt,setGpuContext,get medium(){return scene?.step.medium;},get moving(){return Boolean(motion);},destroy(){halt(true);network.remove();svg.remove();label.remove();}};

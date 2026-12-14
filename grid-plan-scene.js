@@ -89,7 +89,16 @@
         for(let y=.5;y<3.8;y+=.85)edge([-21.2,y,z+off],[-20.8,y+.61,z+off],steel,.07,d);
       }
       for(const x of [-21.2,-20.8])edge([x,4.15,z-1.44],[x,4.15,z+1.44],steel,.15,d);
-      for(const offset of [-.67,.67])porcelain(-20.8,3.23,z+offset,.82,d);
+      for(const offset of [-.67,.67]){
+        porcelain(-20.8,3.23,z+offset,.82,d);
+        edge([-20.8,4.02,z+offset],[-20.8,4.15,z+offset],steel,.095,d);
+        cylinder(-20.8,3.16,z+offset,.125,.13,'#b98c54',d);
+      }
+      for(let j=0;j<6;j++){
+        const at=z-1.44+j*.48;
+        edge([-21.2,4.15,at],[-20.8,4.15,at+.48],steel,.055,d);
+        edge([-20.8,4.15,at],[-21.2,4.15,at+.48],steel,.055,d);
+      }
       const names=groups.get(id)?.name||'规划源端';
       const offline=model.fault?.kind==='source'&&model.fault.sourceId===id;
       pins.push({p:[-21.1,4.65,z],text:names,short:related.join('/')+' 源端',d,score:4,on:!offline});
@@ -211,15 +220,32 @@
       anchors[pointId(end)]=[14.4,2.64,railZ];pins.push({p:[11.15,2.55,z],text:'机房 '+lane+' 路',short:'机房 '+lane,d:end,score:6,on:capacity>0});
       const chosenCircuit=ad||(r.circuitOn!==false?d:null),chosenTx=at||(r.transformerOn!==false?t:null);
       const inPts=chosenCircuit?linesById.get(pointId(chosenCircuit)):[],unit=chosenTx?unitsById.get(pointId(chosenTx)):null;
-      const sections=[];if(inPts?.length){sections.push({key:'source',path:makePath(inPts.slice(0,2))},{key:'circuit',path:makePath(inPts.slice(1))});}
-      if(unit&&sections.length){sections.push({key:'transformer',path:makePath(unit.h.concat(unit.cross.slice(1)))},{key:'distribution',path:makePath(unit.low)});}
-      if(unit&&sections.length&&capacity>0)sections.push({key:'conversion',path:makePath(convert)},{key:'hall',path:makePath(hall)});
+      // Each section ends at a shared terminal in the arrays passed to wire().
+      const sections=[];
+      function section(key,points){sections.push({key,path:makePath(points)});}
+      if(inPts?.length){
+        section('source',inPts.slice(0,2));
+        section('circuit',inPts.slice(1,13));
+        section('bay',inPts.slice(12));
+      }
+      if(unit&&sections.length){
+        section('primary',unit.h);
+        section('transformer',unit.cross);
+        section('distribution',unit.low);
+      }
+      if(unit&&sections.length&&capacity>0){
+        section('input',convert.slice(0,4));
+        section('conversion',convert.slice(3));
+        section('branch',hall.slice(0,4));
+        section('hall',hall.slice(3));
+      }
       trip[lane]={sections,circuit:chosenCircuit,transformer:chosenTx,source:groups.get(chosenCircuit?.linkId),capacity,serving,servedMW:r.servedMW};
     }
     return {faces,lines,runs,pins,anchors,trip};
   }
   const tag=(name,cls,txt)=>{const e=document.createElement(name);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
-  const duration={source:2000,circuit:3650,transformer:3000,distribution:2850,conversion:3000,hall:2400};
+  const duration={source:2600,circuit:3450,bay:2900,primary:2400,transformer:3350,distribution:3150,input:2350,conversion:3350,branch:2500,hall:2650};
+  const shortTitle={source:'公网站',circuit:'架空线',bay:'进线间隔',primary:'高压侧',transformer:'主变',distribution:'园区馈线',input:'机房进线',conversion:'电源变换',branch:'列端分配',hall:'机柜输入'};
   function mount(host,callbacks={}){
     const root=tag('section','gps-scene'),view=tag('div','gps-view'),canvas=tag('canvas'),legend=tag('div','gps-legend');
     root.setAttribute('aria-label','场址供电方案三维巡视');canvas.tabIndex=0;canvas.setAttribute('aria-label','拟建供电线路三维视图，拖动旋转，滚轮缩放，点选回路或主变');
@@ -231,7 +257,8 @@
     const button=(name,style)=>{const b=tag('button',style,name);b.type='button';bar.append(b);return b;};
     const toggle=button('跟随线路','gps-play'),home=button('全景'),back=button('从头巡视');toggle.dataset.gpsPlay='';home.dataset.gpsHome='';back.dataset.gpsReset='';
     bar.append(tag('span','gps-scope','拟建接线示意 · 空间布局不按地理比例'));progressBar.append(amount);
-    view.append(canvas,legend);root.append(view,progressBar,bar,caption);host.append(root);
+    const trail=tag('div','gps-trail');trail.setAttribute('aria-label','沿本路定位接点');
+    view.append(canvas,legend);root.append(view,progressBar,trail,bar,caption);host.append(root);
     const ctx=canvas.getContext('2d'),prefs=matchMedia('(prefers-reduced-motion: reduce)');
     let model=null,world=null,signature='',contextKey='',lane='A',selected='',pins=[],dead=false,raf=0,previous=0,clock=0,elapsed=0,playing=false;
     let mode='overview',look=[0,.9,0],zoom=1,yaw=.32,pitch=.58,desired=[0,.9,0],desiredZoom=1,stepKey='',lastCaption='',sum=0;
@@ -240,6 +267,21 @@
     const activeTrip=()=>world?.trip[lane];
     const steps=()=>activeTrip()?.sections||[];
     const total=()=>steps().reduce((n,s)=>n+duration[s.key],0);
+    function buildTrail(){
+      trail.replaceChildren();trail.hidden=!steps().length;
+      trail.style.setProperty('--branch-color',tones[lane]);
+      let start=0;
+      for(const [i,section] of steps().entries()){
+        const mid=start+duration[section.key]*.55;
+        const b=tag('button');b.type='button';b.dataset.focus=section.key;
+        b.append(tag('small','',String(i+1).padStart(2,'0')),tag('span','',shortTitle[section.key]));
+        b.onclick=()=>{
+          pause();mode='tour';elapsed=mid;stepKey=section.key;setPlaying(false);
+          say(stepKey,...words(stepKey));schedule();
+        };
+        start+=duration[section.key];trail.append(b);
+      }
+    }
     function current(){
       let left=elapsed;const list=steps();
       for(const s of list){if(left<duration[s.key]||s===list.at(-1))return {s,t:clamp(left/duration[s.key],0,1)};left-=duration[s.key];}
@@ -248,13 +290,22 @@
     function say(key,heading,body,force=false){
       const sig=[key,heading,body,playing].join('|');if(!force&&sig===lastCaption)return;
       lastCaption=sig;root.dataset.gpsStep=key;title.textContent=heading;text.textContent=body;
+      for(const b of trail.children){
+        const here=b.dataset.focus===key;
+        b.setAttribute('aria-current',here?'step':'false');
+        if(here&&trail.scrollWidth>trail.clientWidth)trail.scrollLeft=b.offsetLeft+(b.offsetWidth-trail.clientWidth)/2;
+      }
       callbacks.onStep?.({key,title:heading,text:body,progress:sum?elapsed/sum:0,playing});
     }
     function powerText(r){return '本路可带 IT '+num(r?.capacityMW)+' MW，当前承担 '+num(r?.servedMW)+' MW。';}
     function words(key){
       const plan=activeTrip(),r=model.routes[lane],source=plan.source?.name||'方案源端';
       const circuit=plan.circuit?'回 '+plan.circuit.index:'拟建回路';
-      if(key==='source')return [source,'从方案的 '+lane+' 路'+circuit+' 出发，前往'+(model.siteLabel||'所选场址')+'。'];
+      if(key==='source')return [source,'从 '+lane+' 路'+circuit+' 前往'+(model.siteLabel||'所选场址')+'。门架表示拟接出线端，站名电压不能直接当作用户受电电压。'];
+      if(key==='bay')return [lane+' 路 · 进线间隔','架空线经终端支架接到进线间隔，再连向站内母线。回数是线路数量，间隔是接入该回路的一组电气设备。'];
+      if(key==='primary')return ['T'+plan.transformer?.index+' · 高压侧套管','从 '+num(model.station.highKV)+' kV 母线沿引线进入主变高压侧。套管把导体与金属油箱隔开。'];
+      if(key==='input')return [lane+' 路 · 机房进线','这条馈线接入本路的机房配电柜，沿开关柜出线前往变换设备。图中省略中间配电级次，实际输入电压要按设备选型核实。'];
+      if(key==='branch')return [lane+' 路 · 列端分配','输出先接到本路配电母线，再通过分支向不同机柜送电。另一条路径有自己的分配装置。'];
       if(key==='circuit')return [lane+' 路 · '+circuit,'拟按 '+num(model.station.highKV)+' kV 接入，每回假设可用 '+num(model.circuitMW)+' MW。'+(Number.isFinite(plan.source?.distanceKm)?'距场址直线 '+num(plan.source.distanceKm)+' km。':'')];
       if(key==='transformer')return ['自建主变 T'+plan.transformer?.index,num(model.station.highKV)+' kV 降至 '+num(model.station.lowKV)+' kV。单台 '+num(model.station.unitMVA)+' MVA，按功率因数 '+num(model.powerFactor)+' 折算 '+num(model.station.unitMVA*model.powerFactor)+' MW。'];
       if(key==='distribution')return [lane+' 路园区馈线',num(model.station.lowKV)+' kV 侧向园区配电。按 PUE '+num(model.pue)+'，本路承担的 IT 和配套负荷合计约 '+num(r.servedMW*model.pue)+' MW。'];
@@ -317,7 +368,7 @@
     }
     function pick(d){
       if(!d)return;pause();lane=d.lane;selected=pointId(d);sum=total();elapsed=0;amount.style.width='0%';stepKey='';setPlaying(false);inspect(d);
-      root.dataset.gpsLane=lane;callbacks.onSelect?.(d);
+      root.dataset.gpsLane=lane;buildTrail();callbacks.onSelect?.(d);
     }
     function update(next){
       if(!next?.routes)return;
@@ -326,7 +377,7 @@
       const identity=JSON.stringify([next.projectId,next.siteLabel,next.station,(next.groups||[]).map(s=>[s.id,s.circuits])]);
       const newContext=identity!==contextKey;contextKey=identity;
       model=next;world=design(model);lane=next.lane==='B'?'B':'A';selected=pointId(next.selected);
-      root.dataset.gpsLane=lane;sum=total();
+      root.dataset.gpsLane=lane;sum=total();buildTrail();
       pins.forEach(item=>item.el.remove());
       pins=world.pins.map(p=>{
         const el=tag('button','gps-pin');el.type='button';el.dataset.gpsPick=p.d?.kind||'source';el.dataset.gpsLane=p.d?.lane||'';el.dataset.state=p.on?'on':'off';
@@ -388,7 +439,19 @@
         else{ctx.closePath();ctx.fillStyle=q.color;ctx.fill();ctx.strokeStyle='rgba(13,33,42,.14)';ctx.lineWidth=.5;ctx.stroke();}
         if(q.pick)hits.push(q);
       }
-      if(progressPoint){const p=project(progressPoint);ctx.strokeStyle='#f4f9e9';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,7,0,Math.PI*2);ctx.stroke();ctx.fillStyle=tones[lane];ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();}
+      if(progressPoint){
+        const phase=current()?.s;
+        if(phase){
+          ctx.save();ctx.beginPath();
+          phase.path.vertices.forEach((vertex,i)=>{const p=project(vertex);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);});
+          if(phase.key==='transformer')ctx.setLineDash([4,5]);
+          ctx.strokeStyle='#091827a8';ctx.lineWidth=5.5;ctx.stroke();
+          ctx.strokeStyle=tones[lane];ctx.lineWidth=2.8;ctx.stroke();ctx.restore();
+        }
+        const p=project(progressPoint);ctx.strokeStyle='#f4f9e9';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.arc(p.x,p.y,7,0,Math.PI*2);ctx.stroke();ctx.fillStyle=tones[lane];
+        ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
+      }
       hitList=hits;
       const shown=[];
       const ranked=pins.map(pin=>({pin,here:pointId(pin.d)===selected,priority:pin.score+(pin.d?.lane===lane?1.5:0)+(pointId(pin.d)===selected?10:0)})).sort((a,b)=>b.priority-a.priority);
@@ -412,7 +475,9 @@
         if(pos){
           if(stepKey!==pos.s.key){stepKey=pos.s.key;const [t,b]=words(stepKey);say(stepKey,t,b);}
           marker=pos.s.path.at(pos.t);
-          desired=prefs.matches?pos.s.path.at(.5):marker;desiredZoom=w<550?3.65:2.55;
+          desired=prefs.matches?pos.s.path.at(.5):marker;
+          const detail=['primary','transformer','input','conversion','hall'].includes(stepKey);
+          desiredZoom=w<550?(detail?5.1:3.65):(detail?3.95:2.75);
           const percentage=Math.round(elapsed/sum*100);if(lastProgress!==percentage){amount.style.width=percentage+'%';lastProgress=percentage;}
         }
         if(playing&&elapsed>=sum){setPlaying(false);const complete=steps().at(-1)?.key==='hall';

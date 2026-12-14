@@ -3,7 +3,7 @@
   function mount(host, {getRoom, moveCamera, captureCamera, restoreCamera, redraw, onChange, onGpuPick, onGpuTrace}) {
     let rig=null, geometry, trace=null, view='rack', step='rack', slot=null, open=true, extended=false;
     let door=0, extension=0, closing=false, pendingSlot=null, focusAfterOpen=false, origin,journey=null,livePlan=null,liveModel=null,coolingStop=null;
-    let gpuSelection=null;
+    let gpuSelection=null,closeUp=false;
     const tags=document.createElement('div');tags.className='rack-scene-tags';host.append(tags);
     const labelNodes=[];
     function notify(){
@@ -12,6 +12,7 @@
     }
     function setActivity(){
       if(!rig)return;
+      closeUp=false;
       rig.boardInspect=Boolean(open&&journey&&(step==='server'||step==='gpu'));
       rig.boardServerId=journey&&open?journey.server.id:null;
       rig.selectedId=trace?.module.id||null;
@@ -32,8 +33,21 @@
     function fit(action='rack'){
       if(!geometry)return;
       let pts=cabinetBounds(),angle=geometry.frontYaw+.25,pitch=.25;
-      if((gpuSelection||action==='server'&&!rig.cooling)&&geometry.boardBounds){
+      if(closeUp&&gpuSelection&&geometry.boardBounds){
+        const a=geometry.anchors[gpuSelection.gpuId],pci=rig.topology.profile==='pcie';
+        const [depth,width,height]=geometry.size;
+        const axes=pci?[depth*.206,width*.107,height*.062]:[depth*.149,width*.167,height*.042];
+        pts=[];
+        for(const dx of [-1,1])for(const dy of [-1,1])for(const dz of [-1,1]){
+          pts.push([a[0]+axes[0]*dx-depth*.014,a[1]+axes[1]*dy,a[2]+axes[2]*dz]);
+        }
+        angle=geometry.frontYaw+(pci?-1.06:.27);pitch=pci?.39:.92;
+      }else if((gpuSelection||action==='server'&&!rig.cooling)&&geometry.boardBounds){
         pts=geometry.boardBounds;pitch=.86;
+      }else if(closeUp&&extended&&action==='psu'&&trace&&geometry.moduleBounds[trace.module.id]){
+        pts=geometry.moduleBounds[trace.module.id].map(p=>p.map((v,i)=>v+geometry.extractionVector[i]));
+        angle=geometry.frontYaw+(trace.module.feed==='A'?1.26:-1.26);
+        pitch=1.17;
       }else if(action==='psu'&&trace){
         // Frame both the exposed face and its installed socket in one camera move.
         const seated=geometry.anchors[trace.module.id];
@@ -46,7 +60,7 @@
           }
         }
         angle=geometry.frontYaw+(trace.module.feed==='A'?.56:-.56);
-        pitch=.43;
+        pitch=.57;
       }else if(rig.cooling&&coolingStop){
         const target=geometry.anchors[coolingStop.nodeId];
         const radius=geometry.size[2]*({rack:.45,server:.20,gpu:.073}[step]||.45);
@@ -72,6 +86,19 @@
     }
     function refreshTags(){
       tags.replaceChildren();labelNodes.length=0;if(!rig)return;
+      if(open&&(gpuSelection||extended&&step==='psu'&&trace)){
+        const zoom=document.createElement('button');
+        zoom.type='button';zoom.className='rack-scene-pin';
+        zoom.dataset.rackKind='servers';zoom.dataset.rackDetail=gpuSelection?'gpu':'module';
+        zoom.setAttribute?.('aria-pressed',String(closeUp));
+        if(zoom.style)zoom.style.cssText='left:12px;top:12px;transform:none;padding:6px 10px';
+        zoom.textContent=gpuSelection?(closeUp?'查看整板':'GPU 特写'):(closeUp?'查看槽位':'电源剖视');
+        zoom.onclick=e=>{
+          e.stopPropagation();closeUp=!closeUp;
+          fit(gpuSelection?'gpu':'psu');refreshTags();redraw();
+        };
+        tags.append(zoom);
+      }
       function tag(n,text,kind,act,contact){
         if(!n || !geometry.anchors[n.id])return;
         const b=document.createElement('button');b.type='button';b.className='rack-scene-pin';b.dataset.rackNode=n.id;b.dataset.rackKind=kind;
@@ -99,6 +126,15 @@
         const loads=trace.servers;
         if(loads.length)tag(loads[Math.floor((loads.length-1)/2)],loads.length===1?loads[0].label:loads.length+' 个计算托盘','servers',()=>focusStep('servers'));
       }else if(open&&trace&&(step==='psu'||step==='pdu')){
+        if(closeUp){
+          const detail=geometry.moduleDetails[trace.module.id];
+          for(const [key,text] of [['coil','高频变压器'],['cap','滤波电容'],['fin','散热片']]){
+            const b=document.createElement('span');b.className='rack-scene-pin';b.dataset.rackKind='servers';
+            b.textContent=text;if(b.style)b.style.pointerEvents='none';
+            tags.append(b);labelNodes.push({b,id:trace.module.id,kind:key,contact:detail[key],moving:true});
+          }
+          return;
+        }
         tag(trace.module,trace.module.label+' · '+trace.module.feed+' 路','psu',toggleExtract);
         const [top,tap]=geometry.edgePoints[trace.pdu.id+'>'+trace.module.id];
         const contact=step==='pdu'?geometry.anchors[trace.pdu.id]:
@@ -115,19 +151,23 @@
       for(const pin of labelNodes){
         if(!pin.width)pin.width=pin.b.offsetWidth;
       }
-      for(const {b,id,kind,contact,width:measured} of labelNodes){
-        const a=contact||geometry?.anchor?.(id,rig.extraction)||geometry?.anchors[id];if(!a){b.hidden=true;continue;}
+      for(const {b,id,kind,contact,moving,width:measured} of labelNodes){
+        const a=moving?contact.map((v,i)=>v+geometry.extractionVector[i]*rig.extraction):
+          contact||geometry?.anchor?.(id,rig.extraction)||geometry?.anchors[id];if(!a){b.hidden=true;continue;}
         const point=project(a,cam);const width=measured||Math.min(138,Math.max(60,b.textContent.length*10+17));
         if(point[0]<4||point[0]>cam.width-4||point[1]<5||point[1]>cam.height-5){b.hidden=true;continue;}
-        const toolbar=point[1]>cam.height-(cam.width<500?155:182)?(cam.width<500?44:53):5;
+        const toolbar=moving||point[1]>cam.height-(cam.width<500?155:182)?(cam.width<500?50:53):5;
         // Place the two trace actions beside the board so they never cover the selected plate.
-        const side=kind==='gpu-power'?-1:kind==='gpu-cooling'?1:
+        const side=kind==='coil'?0:kind==='gpu-power'?-1:kind==='gpu-cooling'?1:
           kind==='psu'||contact?(point[0]<cam.width*.5?-1:1):0;
         const shift=side*(width*.5+Math.min(cam.width*.11,110));
         const x=Math.max(width*.5+4,Math.min(cam.width-width*.5-toolbar,point[0]+shift));
-        const offsets=contact?[-55,-28,28,55,-82]:kind==='gpu-power'?[33,55,-32,-60]:
+        const offsets=moving?(kind==='coil'?[-cam.height*.32,-cam.height*.20]:[cam.height*.24,cam.height*.15,-cam.height*.22]):
+          contact?[-55,-28,28,55,-82]:kind==='gpu-power'?[33,55,-32,-60]:
           kind==='psu'&&extended&&step==='psu'?[57,28,-28,-57]:[-28,28,-57,57,-82];
-        const y=offsets.map(d=>point[1]+d).find(y=>y>13&&y<cam.height-20&&occupied.every(p=>Math.abs(p.x-x)>(width+p.w)*.5+3||Math.abs(y-p.y)>23));
+        const y=offsets.map(d=>point[1]+d).find(y=>y>13&&y<cam.height-20&&
+          (!(gpuSelection||extended&&step==='psu')||x-width*.5>103||y>53)&&
+          occupied.every(p=>Math.abs(p.x-x)>(width+p.w)*.5+3||Math.abs(y-p.y)>23));
         if(y===undefined){b.hidden=true;continue;}
         const dx=point[0]-x,dy=point[1]-y,length=Math.hypot(dx,dy);
         const edge=Math.min(width*.5/Math.abs(dx),11/Math.abs(dy));
@@ -370,8 +410,9 @@
       if(!rig||closing)return;
       if(!trace){selectSlot(rig.topology.modules[0].slot);return;}
       if(!extended){selectSlot(trace.module.slot);return;}
-      focusAfterOpen=false;pendingSlot=null;extended=false;
+      focusAfterOpen=false;pendingSlot=null;extended=false;closeUp=false;
       if(step==='psu')fit('psu');
+      refreshTags();
       notify();redraw();
     }
     function clear(restore=false){
@@ -403,7 +444,10 @@
       const part=geometry.cooling?.partById.get(object.nodeId);
       if(gpuSelection){
         const thermal=geometry.cooling?.branches[gpuSelection.gpuId];
-        const route=journey.edgeIds.includes(object.nodeId)?'power':thermal?.returnIds.includes(object.nodeId)?'cooling':null;
+        // The plate centre straddles the boundary of two separately pickable flow segments.
+        // Landing on either channel of this exact cold plate should start its return journey.
+        const activePlate=thermal&&(thermal.returnIds.includes(object.nodeId)||object.nodeId===thermal.plate.id+'-IN');
+        const route=journey.edgeIds.includes(object.nodeId)?'power':activePlate?'cooling':null;
         if(route){onGpuTrace?.(route,gpuSelection);return true;}
       }
       if(part?.key==='gpu')return pickGpu({serverNumber:journey.server.number,gpuNumber:part.gpuNumber});

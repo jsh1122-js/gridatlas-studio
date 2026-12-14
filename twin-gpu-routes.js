@@ -67,7 +67,7 @@
         i===0 ? '镜头沿进线导体到达园区变电站的进线端子。这是当前模型所示供电支路的上游端点。' :
         describePower(key,hall,rack,module,server);
       const segments=edge.segments.slice().reverse().map(s=>({...s,points:s.points.slice().reverse()}));
-      steps.push(makeStep({key,title,text,scope:edge.scope,nodeId:target.nodeId,rigKey:key},segments));
+      steps.push(makeStep({key,title,text,scope:edge.scope,nodeId:target.nodeId,rigKey:key,reverseOf:edge.key},segments));
     }
     if(!connected(steps))return null;
     return {...hall,kind:'power',direction:'upstream',cabinet:rack,stops:steps};
