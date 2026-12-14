@@ -24,12 +24,13 @@
     return steps.length && steps.every((s,i)=>s && (i===0 || close(s.points[0],endpoint(steps[i-1]))));
   }
 
-  function describePower(key,hall,rack) {
+  function describePower(key,hall,rack,module,server) {
     const feed=rack.feed+' 路';
     const descriptions={
-      bus:rack.profile==='pcie'?'沿服务器电源输入回到这台服务器的冗余电源背板。':'沿计算托盘的输入支路回到共用直流母排。多组电源并联在这里，本次沿 '+feed+' 的一个模块反查。',
-      psu:'沿模块输出支路回到 '+feed+' 的 '+(hall.architecture==='交流 UPS'?'PSU':'DC/DC 模块')+'，核对这一支路的输入端。',
-      pdu:'沿所选电源模块的输入线回到 '+feed+' 分配装置。另一条冗余支路保留在模型中。',
+      bus:rack.profile==='pcie'?server+' 的两只电源模块都接到本机背板，本次沿 '+feed+' 反查。':
+        server+' 与其余计算托盘共用直流母排。多只模块并联供电，本次沿 '+feed+' 的 '+module+' 反查。',
+      psu:'沿输出支路回到 '+module+'。该模块把'+(hall.architecture==='交流 UPS'?'交流输入转成低压直流':'前级送来的直流电降压')+'，下一段回到 '+feed+' 输入端。',
+      pdu:'从 '+module+' 的输入插口沿电缆回到 '+feed+' 分配装置。A、B 上游是否独立，需要结合场址接入方案核对。',
       rowdist:'沿本柜的 '+feed+' 馈线经过桥架，回到这台机柜所在列的配电柜出线端子。',
       ups:'从列级进线反向追踪到 UPS 的交流输出端。',
       sst:'从直流列端配电反向追踪到 SST 的 800 V 直流输出端。',
@@ -49,7 +50,9 @@
   function powerRoute(hall,rack) {
     if(!sameRack(hall,rack) || hall.slot!==rack.slot || hall.feed!==rack.feed)return null;
     const cabinet=rack.stops;
-    if(cabinet[0]?.key!=='rowdist' || cabinet.at(-1)?.key!=='gpu' || !hall.stops.length)return null;
+    const module=cabinet.find(step=>step.key==='psu')?.label;
+    const server=cabinet.find(step=>step.key==='server')?.label;
+    if(!module||!server||cabinet[0]?.key!=='rowdist' || cabinet.at(-1)?.key!=='gpu' || !hall.stops.length)return null;
     // The cabinet plan's first (single-point) row terminal is the same contact as the hall output.
     if(!close(endpoint(hall.stops.at(-1)),cabinet[0].points[0]))return null;
     const forward=[...hall.stops,...cabinet.slice(1).map(s=>({...s,scope:'rack'}))];
@@ -60,9 +63,9 @@
       if(edge.scope==='rack' && target.key==='rowdist')target=cabinet[0];
       const key=target.key;
       const title=first ? target.label+' · 板级供电线' : i===0 ? '变电站 · 站内进线端子' : target.label||target.title;
-      const text=first ? '从 '+target.nodeId+' 的板级电源接点出发，沿稳压器与板上供电线回到计算板的电源输入端。' :
+      const text=first ? '从 '+target.nodeId+' 的板级电源接点出发，沿稳压器与板上供电线回到'+server+'的电源输入端。' :
         i===0 ? '镜头沿进线导体到达园区变电站的进线端子。这是当前模型所示供电支路的上游端点。' :
-        describePower(key,hall,rack);
+        describePower(key,hall,rack,module,server);
       const segments=edge.segments.slice().reverse().map(s=>({...s,points:s.points.slice().reverse()}));
       steps.push(makeStep({key,title,text,scope:edge.scope,nodeId:target.nodeId,rigKey:key},segments));
     }

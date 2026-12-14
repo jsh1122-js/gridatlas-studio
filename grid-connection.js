@@ -57,6 +57,20 @@
     return {station:plan.station,links,totalMVA:plan.station.units*plan.station.unitMVA,
       totalCircuits:links.reduce((sum,row)=>sum+row.circuits,0),configured:Boolean(project.gridConnection)};
   }
+  function context(project, scheme = describe(project)) {
+    return {
+      projectId:project.id, siteLabel:project.location.label, station:scheme.station,
+      loadMW:project.config.it, pue:project.config.pue, architecture:project.config.architecture,
+      assumptions:project.gridConnection?.assumptions || {},
+      links:scheme.links.map(({id,name,circuits,distanceKm,voltageStatus})=>({
+        id, name:name || '变电站 · '+id, circuits, distanceKm, voltageStatus
+      }))
+    };
+  }
+  function evaluate(project) {
+    const plan = context(project);
+    return GridPlanEngine.evaluate(plan, plan.assumptions);
+  }
   const fmt=(v,d=2)=>v.toLocaleString('zh-CN',{maximumFractionDigits:d});
   const title=row=>row.name||(row.voltage?row.voltage+' ': '')+'变电站 · '+row.id;
   function voltageCheck(row,highKV){
@@ -80,6 +94,7 @@
     host.classList.add('gc-panel');
     host.innerHTML=`
       <header><h2>外电接入方案</h2><p data-gc-summary></p></header>
+      <div class="gc-capacity" data-gc-capacity></div>
       <a class="gc-tour-entry" href="#twin/substation/plan" data-gc-tour>沿本方案巡视供电路径</a>
       <section><h3>园区自建变电站</h3><p data-gc-site></p>
         <form id="gc-spec" class="gc-fields">
@@ -172,7 +187,7 @@
       const row=candidateRows().find(s=>s.id===stationSelect.value);
       if(!row)throw Error('请选择尚未加入的公开站点。');
       const link={id:row.id,name:row.name||'',lat:row.lat,lon:row.lon,voltage:row.voltage||'',source:'osm',
-        sourceLabel:available?.source||'OpenStreetMap',asOf:available?.asOf||null,circuits:numeric(add,'circuits'),existingCircuits:null};
+        sourceLabel:row.sourceLabel||available?.source||'OpenStreetMap',asOf:row.asOf||available?.asOf||null,circuits:numeric(add,'circuits'),existingCircuits:null};
       save({...plan,links:[...plan.links,link]},'已加入 '+title(link)+'。');
     });
     submit(manual,()=>{
@@ -209,6 +224,27 @@
         box.append(f);list.append(box);
       }
     }
+    function capacitySummary(data) {
+      const box=host.querySelector('[data-gc-capacity]');
+      const plan=context(project,data);
+      const result=GridPlanEngine.evaluate(plan,plan.assumptions);
+      box.replaceChildren();
+      const metric=(label,value)=>{
+        const group=element('div');
+        group.append(element('span',label),element('strong',fmt(value,3)+' MW'));
+        box.append(group);
+      };
+      metric('校核 IT 负荷',result.loadMW);
+      metric('外电需求 · PUE '+fmt(result.pue,3),result.requiredFacilityMW);
+      if (data.links.length) {
+        metric('A 路可带 IT',result.paths.A.capacityMW);
+        metric('B 路可带 IT',result.paths.B.capacityMW);
+        const message=result.shortfallMW>0?'双路合计仍缺 '+fmt(result.shortfallMW,3)+' MW IT':result.verdict.title;
+        const note=element('p',message+'。按校核参数估算，查看巡视可调整。');
+        note.dataset.deficit=String(result.shortfallMW>0);
+        box.append(note);
+      }
+    }
     function update({project:next,stations}){
       if(!next?.location)return;
       const newKey=JSON.stringify([next.id,next.location.lat,next.location.lon]);
@@ -221,11 +257,12 @@
         for(const k of ['lat','lon','label'])fieldOf(location,k).value=project.location[k]??'';
         host.querySelector('[data-gc-site]').textContent=(project.location.label||'园区场址')+' · '+fmt(project.location.lat,5)+'°, '+fmt(project.location.lon,5)+'°';
       }
-      const key=JSON.stringify(next.gridConnection||null);
+      const key=JSON.stringify([next.gridConnection,next.config.it,next.config.pue]);
       if(moved||key!==planKey){
         const previous=plan;
         planKey=key;plan=next.gridConnection?clean(next.gridConnection):defaults();
         const data=describe(next);
+        capacitySummary(data);
         if(moved||JSON.stringify(previous?.station)!==JSON.stringify(plan.station)){
           for(const [k,v] of Object.entries(plan.station))fieldOf(spec,k).value=v;
         }
@@ -239,12 +276,14 @@
       updateCandidates(moved);
     }
     function selectStation(row){
-      if(!project||!row?.id||!Number.isFinite(row.lat)||!Number.isFinite(row.lon))return false;
+      if(!project)return false;
+      stationSelect.value='';candidateStatus();
+      if(!row?.id||!Number.isFinite(row.lat)||!Number.isFinite(row.lon))return false;
       if(plan.links.some(r=>r.id===row.id)){status.textContent=title(row)+' 已在接入方案中。';return true;}
       if(!/^(node|way|relation)\/[1-9]\d*$/.test(row.id))return false;
       candidate=row;updateCandidates(true);stationSelect.value=row.id;stationSelect.onchange();return true;
     }
     return {update,selectStation};
   }
-  window.GridConnection=Object.freeze({defaults,clean,describe,mount});
+  window.GridConnection=Object.freeze({defaults,clean,describe,context,evaluate,mount});
 })();

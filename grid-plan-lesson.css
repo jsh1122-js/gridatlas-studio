@@ -69,3 +69,71 @@
 .gpl-path[data-gpl-power=off]{border-left-color:#78818e}
 .gpl-controls .gpl-impact{margin:9px 0 0;padding:7px 8px;border:1px solid #44626c;border-radius:4px;color:#e0f2ef;background:#183440}
 @media(max-width:560px){.gpl-lesson{padding-inline:8px}}
+.gpl-columns {scroll-margin-top:5rem}
+.gpl-model .gps-view .gps-pin {
+  min-height:1.75rem;
+  font-size:.8rem;
+  line-height:1.2;
+  padding:.28rem .42rem;
+  background:#0b2031ef;
+}
+.gpl-model .gps-pin[data-state=on] {border-color:var(--g)}
+.gpl-model .gps-pin[data-state=off] {color:#b0bdc9;border-style:dashed}
+.gpl-model .gps-controls .gps-play {background:#1b4b47;color:#cdf9ef;border-color:#4e9a8f}
+.gpl-verdict [data-gpl-voltage] {color:#f2c596}
+.gpl-campus {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-top:.65rem;
+  gap:.45rem .75rem;
+}
+.gpl-campus button {color:#cdf9ef;background:#1a4946;border-color:#4e9a8f}
+.gpl-campus small {flex:1 1 14rem;font-size:.84rem}
+.gpl-results {font-variant-numeric:tabular-nums}
+.gpl-results .gpl-basis {padding:.55rem .75rem 0;color:#d3e8ed;font-size:.9rem}
+.gpl-stages {
+  display:grid;
+  gap:.42rem;
+  padding-top:.5rem;
+  margin-top:.5rem;
+  border-top:1px solid #ffffff21;
+}
+.gpl-stage {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(2rem,1fr) minmax(0,1fr);
+  align-items:center;
+  gap:.5rem;
+  font-size:.875rem;
+  overflow-wrap:anywhere;
+}
+.gpl-stage strong {text-align:end;font-weight:600}
+.gpl-stage small,.gpl-outage small {display:block;font-size:.795rem;margin:0}
+.gpl-stage[data-limiting=true] strong small {color:#ffd29f}
+.gpl-meter {background:#091c2a;height:.38rem;border-radius:4px;overflow:hidden}
+.gpl-meter i {display:block;height:100%;background:#edb16a}
+.gpl-path[data-gpl-path=B] .gpl-meter i {background:#60d3cb}
+.gpl-result-head span {font-size:.84rem;color:#b7cbd5}
+.gpl-outages {display:grid;padding:0 .75rem}
+.gpl-outage {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  align-items:center;
+  gap:.65rem;
+  border-bottom:1px solid #33505e;
+  padding:.6rem 0;
+  font-size:.89rem;
+  overflow-wrap:anywhere;
+}
+.gpl-outage [data-deficit=true] small {color:#ffbf99}
+.gpl-outage [data-deficit=false] small {color:#93e4c5}
+.gpl-path {container-type:inline-size}
+@container (max-width:320px) {
+  .gpl-stage {grid-template-columns:1fr 1fr;gap:.25rem}
+  .gpl-meter {grid-column:1/-1;grid-row:2}
+}
+@media(max-width:560px){
+  .gpl-outage {grid-template-columns:1fr auto}
+  .gpl-outage div:first-child {grid-column:1/-1}
+  .gpl-lesson .gpl-actions button,.gpl-outage button,.gpl-lanes button {min-height:2.6rem}
+}

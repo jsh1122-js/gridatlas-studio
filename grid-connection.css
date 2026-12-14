@@ -26,3 +26,18 @@
 
 .gc-panel .gc-tour-entry{display:inline-flex;align-items:center;border:1px solid #4e897d;background:#1b4544;color:#c9f9ed;border-radius:6px;padding:.45rem .75rem;min-height:2.5rem;font-weight:600;font-size:.9rem;text-decoration:none}
 .gc-panel .gc-tour-entry:hover,.gc-panel .gc-tour-entry:focus-visible{background:#295a55;outline:2px solid #92e3cf}
+.gc-capacity {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));
+  gap:.5rem 1rem;
+  padding:.75rem .9rem;
+  border-left:3px solid #69cbba;
+  background:#0e1e2d;
+  margin-block:0 .8rem;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.gc-capacity span {display:block;font-size:.84rem;color:#adc6d3}
+.gc-capacity strong {font-size:1.04rem;color:#e1f5f4}
+.gc-capacity p {grid-column:1/-1;margin:0;color:#b6d6dd;font-size:.875rem}
+.gc-capacity p[data-deficit=true] {color:#ffc19c}

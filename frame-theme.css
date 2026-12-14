@@ -1,16 +1,16 @@
 /* Shared interface for the project tools. Map symbology and tariff period colours
    keep their data-specific meanings inside these surfaces. */
 :root.frame-ui {
-  --frame-bg: #0a1421;
-  --frame-panel: #111f30;
-  --frame-inset: #0d1927;
+  --frame-bg: #09121e;
+  --frame-panel: #101f30;
+  --frame-inset: #0b1826;
   --frame-raised: #192d40;
   --frame-selected: #193b40;
-  --frame-line: #2c4052;
+  --frame-line: #263a4e;
   --frame-border: #445c6e;
   --frame-text: #edf5fc;
   --frame-muted: #afc0ce;
-  --frame-mint: #76e2c6;
+  --frame-mint: #6ce6ce;
   --frame-amber: #efbd80;
   --frame-hover: #203747;
   --blue: var(--frame-mint);

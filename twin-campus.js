@@ -64,9 +64,9 @@
   const sun = normalized([-.56,-.64,.78]);
   const coating = new Map();
   for(const [index,items] of [
-    [1,'#c9d4d5 #e0e8e8 #dce2df #acbdc3 #a7b9c1 #9caeb3 #c6d3d4 #bfcbd0 #c3d3d6 #6d818a #d3dcdd #abbbc1 #bdc9c8 #b3c5c4 #8fa6ad #869ba3 #c9d3d4 #a5b9be #bbc4bf'],
+    [1,'#c9d4d5 #e0e8e8 #dce2df #acbdc3 #a7b9c1 #9caeb3 #c6d3d4 #bfcbd0 #c3d3d6 #6d818a #d3dcdd #abbbc1 #bdc9c8 #b3c5c4 #8fa6ad #869ba3 #c9d3d4 #a5b9be #bbc4bf #96aab0 #d2dada #92aab5 #93abb1 #89a3a4 #849da4 #9cb3b3 #acc0bc #b6cbd4 #89a8b7'],
     [2,'#415f6e #67808a #83afb5 #365f70 #477987 #4a6a79 #304e60 #557a86 #8c9f9b #a9ae94'],
-    [3,'#566870 #45545d #97a19f #9ba7a3 #9ba6a2 #97a3a1 #97a19f #8e9b9e #6b7c80'],
+    [3,'#566870 #35434f #929fa8 #a4afb7 #98a7af #97a3a1 #8e9b9e #6b7c80'],
     [4,'#5f9280 #587f71 #80a891 #608f7e #4d7d67 #569477 #527e72 #83a280'],
     [5,'#78d9cd #a1e0d3 #ffe3a3 #f6d697 #73c8c7 #97cdda'],
     [7,'#cda661 #a87e54 #b89068 #d6ab79 #c5af8a #c79e70 #b68e5d'],
@@ -121,7 +121,8 @@
       for(let i=0;i<n;i++){const j=(i+1)%n;face([aa[i],aa[j],bb[j],bb[i]],fill);}
       face(bb,fill);
     }
-    const shadow=(x,y,w,d,h,z,fill)=>polygon([[x,y],[x+w,y],[x+w+h*.60,y+h*.41],[x+w+h*.60,y+d+h*.41],[x+h*.60,y+d+h*.41],[x,y+d]],z,fill);
+    // Contact shade at the footing only. The moving sun pass supplies the cast shadow.
+    const shadow=(x,y,w,d,z,fill)=>rect(x-.22,y-.22,w+.44,d+.44,z,fill);
     function trace(points,mat,radius,hex){
       let start=0;
       for(let j=1;j<points.length;j++){
@@ -217,20 +218,20 @@
     const rectFootprint=(id,x,y,w,d)=>({id,x0:x,y0:y,x1:x+w,y1:y+d});
     function road(id,x,y,w,d){
       layout.roads.push(rectFootprint(id,x,y,w,d));
-      rect(x,y,w,d,.105,'#45545d');
+      rect(x,y,w,d,.105,'#35434f');
     }
     const mix=Array.isArray(project.rackMix)?project.rackMix.filter(r=>rackTypes[r?.profile]&&positive(r.count,0)>0):[];
     const shownRacks=plan.dims.reduce((total,h)=>total+h.symbols,0);let drawnRacks=0;
     m.group('none');
     prism(site,-2.75,1.68,'#263b49','#526875');
-    prism(site.map(([x,y])=>[x*.998,y*.998]),-1.07,.21,'#668e99','#718990');
+    prism(site.map(([x,y])=>[x*.998,y*.998]),-1.07,.21,'#6ac9c4','#718990');
     prism(site,-.86,.71,'#435762','#74838a');
     prism(site.map(([x,y])=>[x*.997,y*.997]),-.15,.19,'#5e858d','#799094');
     rect(-71,-42,142,83,.07,'#566870');
     // Asphalt ring and cross streets; islands and curbs are separate raised surfaces.
-    box(-65,-36,.09,86,64,.30,'#9ca5a3','#9ba6a2');
-    box(27,-36,.09,37,32,.30,'#97a3a1','#9ba7a3');
-    box(27,1,.09,37,27,.30,'#94a0a0','#97a19f');
+    box(-65,-36,.09,86,64,.30,'#9ca5a3','#98a7af');
+    box(27,-36,.09,37,32,.30,'#97a3a1','#a4afb7');
+    box(27,1,.09,37,27,.30,'#94a0a0','#929fa8');
     road('north-ring',-70,-41,140,5);road('west-ring',-70,-36,5,68);
     road('east-ring',64,-36,6,68);road('south-ring',-70,32,140,4);
     road('central-service',21,-36,6,68);road('plant-cross',27,-4,37,5);
@@ -239,7 +240,17 @@
       rect(i,33.92,2.8,.16,.13,'#a8b4b5');
       rect(i,-39.6,2.8,.15,.13,'#a8b4b5');
     }
-    for(let y=-36;y<32;y+=6){rect(67.2,y,.14,2.6,.13,'#a8b4b5');rect(-68.1,y,.14,2.6,.13,'#a8b4b5');}
+    for(let y=-36;y<32;y+=6){
+      for(const x of [-68.1,24,67.2])rect(x,y,.14,2.6,.13,'#a8b4b5');
+    }
+    for(const x of [-65.3,21.19,26.66,64.19]){
+      rect(x,-35.80,.11,31.25,.13,'#d0b27c');
+      rect(x,1.38,.11,26.40,.13,'#d0b27c');
+    }
+    for(const x of [-64.6,27.3]){
+      rect(x,-35.65,x<0?85.3:36.4,.21,.407,'#ccdadb');
+      rect(x,27.45,x<0?85.3:36.4,.21,.407,'#ccdadb');
+    }
     for(let x=-66;x<60;x+=10){
       const width=x<15?Math.min(8.4,15-x):8.4;
       if(x>=15&&x<24)continue;
@@ -292,14 +303,17 @@
     m.group('it');
     const pad=.9,w=25,y=-31,d=54;
     function roofFan(x,y,z,wide){
+      // Raised curb with a dark return-air recess, inspection covers and paired fan rings.
+      rect(x-.17,y-.16,wide+.34,3.47,z-.012,'#7c949e');
       box(x,y,z,wide,3.15,.74,'#9caeb3','#c6d3d4');
+      for(const offset of [.18,.38,.58])box(x+.12,y+3.14,z+offset,wide-.24,.035,.066,'#395664');
       for(let j=0;j<2;j++){
         const cx=x+wide*(j+.5)/2,cy=y+1.58,r=Math.min(wide/4-.14,1.14);
-        cylinder(cx,cy,z+.73,r+.05,.15,'#7b9196','#738790',12);
-        polygon(circle(cx,cy,r*.78,12),z+.902,'#536c77');
+        cylinder(cx,cy,z+.73,r+.05,.15,'#7b9196','#89a8b7',12);
+        polygon(circle(cx,cy,r*.84,12),z+.902,'#314b5c');
         m.rotor([cx,cy]);
-        for(let k=0;k<3;k++){const a=k*TAU/3;
-          polygon([[cx,cy],[cx+Math.cos(a)*r*.65,cy+Math.sin(a)*r*.65],[cx+Math.cos(a+.62)*r*.62,cy+Math.sin(a+.62)*r*.62]],z+.925,'#8b9da2');
+        for(let k=0;k<5;k++){const a=k*TAU/5;
+          polygon([[cx,cy],[cx+Math.cos(a)*r*.79,cy+Math.sin(a)*r*.79],[cx+Math.cos(a+.62)*r*.69,cy+Math.sin(a+.62)*r*.69]],z+.925,'#b2c4ca');
         }
         m.rotor(null);
         cylinder(cx,cy,z+.92,r*.21,.08,'#acbdc3','#c3d0d2',8);
@@ -311,7 +325,7 @@
       m.setTransform({sx:hall.w/w,sy:hall.d/d,sz:hall.sz,dx:hall.x,dy:hall.y-y*hall.d/d});m.group('it');
       const mark=(key,pos)=>{hall.points[key]=m.world(pos);};
       m.part(0,b);
-      shadow(x-.4,y-.4,w+.8,d+.8,height,.42,'#687a7f');
+      shadow(x-pad,y-pad,w+pad*2,d+pad*2,.42,'#687a7f');
       const envelopeStart=m.faces.length;
       prism(clipped(x-pad,y-pad,w+2*pad,d+2*pad),.43,.41,'#7c8b90','#b2bdba');
       prism(clipped(x,y,w,d),floor,.9,'#485f70','#83989e');
@@ -342,8 +356,25 @@
         for(const hh of [3.65,6.15])box(x+.4,front+.15,floor+hh,w-.8,.29,.11,'#aab6b7');
         box(x+w*.19,front+.12,floor+4.10,w*.58,1.72,.37,'#6d818a','#d3dcdd');
         for(const xx of [x+w*.22,x+w*.73])cylinder(xx,front+1.4,floor+.05,.11,4.03,'#a5b8b8','#bbc6c4',7);
+        // Recessed entrance doors on the left keep the service risers in separate bays.
+        const entry=x+w*.32;
+        box(entry-1.94,front+.35,floor+.05,3.88,.29,3.40,'#263d4b','#b6cbd4');
+        for(const offset of [-1.73,.06]){
+          box(entry+offset,front+.66,floor+.14,1.67,.06,3.02,'#415f6e');
+          box(entry+offset+(offset<0?1.43:.15),front+.74,floor+1.12,.064,.052,1.11,'#d2dada');
+        }
+        box(entry-2.05,front+.15,floor-.03,4.10,1.58,.145,'#83949a','#bfcbd0');
+        box(x+w*.19,front+1.86,floor+4.09,w*.58,.065,.14,'#78d9cd');
         // Double-height west facade with reflective window bands and alternating sunshades.
         box(x-.11,y+.72,floor+2.02,.18,d-1.44,3.45,'#365f70');
+        box(x-.20,y+.72,floor+6.02,.28,d-1.44,height-6.5,'#526e7b');
+        for(let j=0;j<8;j++){
+          const yy=y+1+j*6.52;
+          box(x-.25,yy,floor+6.32,.076,6.16,height-7.08,'#a7b9c1');
+          if(j===0||j===7)for(let vent=0;vent<4;vent++){
+            box(x-.31,yy+.51,floor+6.62+vent*.35,.12,5.1,.18,'#476d79');
+          }
+        }
         for(let j=0;j<22;j++){
           const yy=y+1+j*2.41;
           box(x-.20,yy,floor+1.90,.41,.14,4.18,'#bdc9c8');
@@ -361,24 +392,33 @@
           const yy=y+5.0+j*9.2;
           roofFan(x+w*.22-equipmentW/2,yy,roof+.35,equipmentW);
           if((j+b)%3===0){
-            const xx=x+w*.70-equipmentW/2;
+            const xx=x+w*.76-equipmentW/2;
             box(xx,yy-.4,roof+.35,equipmentW+1.05,5.4,1.7,'#869ba3','#bfcbd0');
             for(let slit=0;slit<7;slit++)rect(xx+.3,yy+slit*.62,equipmentW+.4,.22,roof+2.07,'#687e88');
-          }else roofFan(x+w*.73-equipmentW/2,yy,roof+.35,equipmentW);
+          }else roofFan(x+w*.76-equipmentW/2,yy,roof+.35,equipmentW);
         }
         // Raised spine, skylight panes and regular joints.
         box(x+w*.45,y+2.0,roof+.34,w*.10,d-4,1.08,'#889ba4','#acbdc3');
         hall.roofAnchor=m.world([x+w*.50,y+d*.50,roof+1.43]);
         for(let j=0;j<9;j++)rect(x+w*.456,y+3.0+j*5.3,w*.084,3.7,roof+1.43,'#83afb5');
+        // Walkway joins both equipment banks without crossing the raised central spine.
+        for(const xx of [x+9.05,x+14.21]){
+          rect(xx,y+1.28,1.52,d-2.56,roof+.352,'#78919f');
+          for(const edge of [xx,xx+1.39])rect(edge,y+1.28,.13,d-2.56,roof+.376,'#d8bc84');
+          for(let k=0;k<21;k++)rect(xx+.12,y+1.88+k*2.46,1.28,.071,roof+.37,'#bbcad0');
+        }
+        for(const yy of [y+.82,y+d-1.68])rect(x+9.05,yy,6.68,.88,roof+.375,'#78919f');
         for(let j=0;j<3;j++){
           const panelY=y+3+j*16;
-          box(x+w*.59,panelY,roof+.34,.52,12.4,.38,'#76949f','#becbcd');
-          for(let k=0;k<4;k++)box(x+w*.59-.1,panelY+1+k*3.0,roof+.32,.73,.15,.51,'#8298a0');
+          box(x+w*.94,panelY,roof+.34,.52,12.4,.38,'#76949f','#becbcd');
+          for(let k=0;k<4;k++)box(x+w*.94-.1,panelY+1+k*3.0,roof+.32,.73,.15,.51,'#8298a0');
         }
         m.part(1,b);
         // Turquoise horizontal shading fins also identify the computing volumes.
-        box(x+.38,y+d+.05,floor+5.12,w-.76,.47,.43,'#41a7a8','#87d0c8');
-        box(x-.27,y+1,floor+5.12,.34,d-2,.42,'#57999b','#8dbdb7');
+        box(x+.38,y+d+.05,floor+5.12,w-.76,.47,.43,'#388b99','#87d0c8');
+        box(x-.27,y+1,floor+5.12,.34,d-2,.42,'#388b99','#8dbdb7');
+        box(x-.295,y+1,floor+5.26,.09,d-2,.16,'#78d9cd');
+        box(x+.38,y+d+.52,floor+5.26,w-.76,.06,.16,'#78d9cd');
         for(let j=0;j<7;j++){
           const xx=x+1.15+j*(w-2.7)/7;
           box(xx,y+d+.15,floor+1.0,.19,.38,4.07,'#c6d0d0','#d8e2df');
@@ -393,6 +433,8 @@
       {
         m.part(3,b);
         rect(x+.26,y+.26,w-.52,d-.52,floor+.94,'#607a89');
+        for(let px=1;px<w;px+=1.85)rect(px,y+.55,.042,d-1.08,floor+.95,'#435d6d');
+        for(let py=y+.68;py<7;py+=1.85)rect(x+.26,py,w-.52,.042,floor+.95,'#435d6d');
         box(x,y,floor+.9,w,.45,2.7,'#98aeb8','#d5e1e2');box(x,y+d-.35,floor+.9,w,.35,.72,'#97acb8','#cfdfdf');
         for(const xx of [x,x+w-.28])box(xx,y+.35,floor+.9,.28,d-.72,1.5,'#93aab7','#cedbdd');
         const lanes=clamp(Math.ceil(Math.sqrt(hall.symbols*.52)),1,6),rackCount=Math.ceil(hall.symbols/lanes);
@@ -430,6 +472,17 @@
             }
             m.part(4,b,id);m.group(rackKey);
             box(xx,yy,floor+.96,rackW,rackD,3.15,'#2e4959','#6c858e');
+            // Shallow door insets and the equipment light bar stay on the same
+            // pick ID as the cabinet. Opening one replaces this shell with its rig.
+            const door=(left,right,low,high,tone)=>{
+              const px=xx-.012;
+              face([[px,left,low],[px,left,high],[px,right,high],[px,right,low]],tone);
+            };
+            for(let u=0;u<6;u++){
+              const base=floor+1.12+u*.464;
+              door(yy+.13,yy+rackD-.13,base,base+.39,'#142b39');
+            }
+            door(yy+.18,yy+rackD*.52,floor+3.98,floor+4.04,style?.[1]||'#78d9cd');
             box(xx+.15,yy-.02,floor+2.98,rackW-.3,.09,.12,'#63c4c5');
             rect(xx+.25,yy+.23,rackW-.5,rackD-.38,floor+4.12,'#304b57');
             rect(xx+.12,yy+.10,rackW-.24,style?Math.min(.46,rackD*.24):.16,floor+4.14,style?style[1]:'#78d9cd');
@@ -725,7 +778,7 @@
       coolingParts[key]={fan:anchors[key]};
       coolingBounds[key]={min:[x-.2,y-.2,.43],max:[x+chW+.2,y+chD+.2,4.50]};
       layout.equipment.push(rectFootprint('chiller-'+r+'-'+j,x-.20,y-.20,chW+.40,chD+.40));
-      m.group('none');shadow(x,y,chW,chD,3.2,.42,'#687c81');
+      m.group('none');shadow(x-.20,y-.20,chW+.4,chD+.4,.42,'#687c81');
       m.group(key);box(x-.2,y-.2,.43,chW+.4,chD+.4,.48,'#74848a','#a8b7b8');
       box(x,y,.91,chW,chD,3.0,'#91a4a8','#bdcbc9');
       box(x-.05,y+chD-.08,3.38,chW+.1,.20,.42,'#b89068','#d6ab79');
@@ -757,8 +810,15 @@
     const headers=[];
     function utility(id,kind,points,radius,hex,animated=false){
       layout.utilities.push({id,kind,points,radius});
+      // The centerline has a physical sheath, even when route animation is filtered
+      // out by the inspection view. The outer trace carries the selected flow.
+      const casing=kind==='power'?'#a98150':kind==='return'?'#a88599':'#528c94';
+      for(let j=1;j<points.length;j++){
+        const start=points[j-1],end=points[j];
+        if(Math.hypot(...difference(end,start))<1e-6)continue;
+        beam(start,end,animated?radius*.93:radius,animated?casing:hex,6);
+      }
       if(animated)m.trace(kind==='return'?[...points].reverse():points,kind==='return'?12:kind==='power'?9:10,radius,hex);
-      else for(let j=1;j<points.length;j++)beam(points[j-1],points[j],radius,hex,6);
     }
     // Supply and return remain separate on the west side of the plant. Short branches land on individual units.
     for(let side=0;side<2;side++){
@@ -805,10 +865,25 @@
       const sleeve=[enter,exit],after=[exit,[20.27,laneY,1.36],[riser[0],laneY,1.36],riser,[riser[0],riser[1],wall[2]],wall];
       path.outdoorSections=[before,sleeve,after];
       for(const [j,points] of path.outdoorSections.entries())utility('feeder-'+i+'-'+j,'power',points,.13,'#ab9670',true);
-      for(const x of [20.12,27.42])rect(x,laneY-.16,.38,.32,.43,'#b69b78');
-      for(const [xMin,xMax] of [[riser[0],20.0],[27.94,terminal[0]]]){
-        for(let x=xMin+2.5;x<xMax;x+=7.5)box(x-.09,laneY-.18,1.18,.18,.36,.18,'#707f84','#bac5bd');
+      for(const x of [20.12,27.42]){
+        box(x-.17,laneY-.207,.39,.72,.414,.43,'#708590','#aebfc2');
+        rect(x,laneY-.16,.38,.32,.84,'#b69b78');
       }
+      for(const [xMin,xMax] of [[riser[0],20.0],[27.94,terminal[0]]]){
+        box(xMin,laneY-.19,1.12,xMax-xMin,.38,.11,'#4a6473','#69808b');
+        for(let x=xMin+.58;x<xMax;x+=5.8){
+          box(x-.06,laneY-.12,.39,.12,.24,.74,'#617a88');
+          box(x-.09,laneY-.20,1.10,.18,.40,.10,'#707f84','#bac5bd');
+          beam([x-.072,laneY,1.36],[x+.072,laneY,1.36],.16,'#a4b6bc',8);
+        }
+      }
+      box(riser[0]-.19,riser[1],1.12,.38,laneY-riser[1],.11,'#4a6473','#69808b');
+      for(let y=riser[1]+.62;y<laneY;y+=4.3){
+        if(y>24.25)break;
+        box(riser[0]-.10,y-.10,.39,.20,.20,.74,'#617a88');
+      }
+      box(riser[0]-.20,riser[1]-.19,.4,.40,.38,.76,'#6a7e89','#abbcbf');
+      beam([wall[0],wall[1]-.055,wall[2]],[wall[0],wall[1]+.15,wall[2]],.18,'#bba87a',8);
       routes.push({points:[...before,...after],color:'#ffd38b'});
     }
     // One facility-water pair per scheme, branching from the common trunks into each hall gallery.
@@ -820,11 +895,24 @@
       const tees=destinations.map(dst=>[dst[0],frontY,z]);
       const trunk=[head,[27.43,y,depth],[20.57,y,depth],[west,y,z],[west,frontY,z],...tees.slice().sort((a,b)=>b[0]-a[0])];
       utility('facility-'+kind,kind,trunk,.105,tone,true);routes.push({points:trunk,color:side?'#d8abba':'#86efe0'});
+      for(let dx=west-1.12;dx>trunk.at(-1)[0];dx-=4.35){
+        box(dx-.11,frontY-.11,.39,.22,.22,z-.46,'#758b97');
+        beam([dx-.068,frontY,z],[dx+.068,frontY,z],.13,'#b6cbd4',8);
+      }
+      for(let yy=y+1.1;yy<frontY;yy+=4.35){
+        box(west-.11,yy-.11,.39,.22,.22,z-.46,'#758b97');
+        beam([west,yy-.068,z],[west,yy+.068,z],.13,'#b6cbd4',8);
+      }
       for(let i=0;i<halls;i++){
         const hall=plan.dims[i],dst=destinations[i],edgeY=hall.y+hall.d+.15;
         const branchR=Math.min(.095,Math.abs(hall.facilityWater[1][0]-hall.facilityWater[0][0])*.32);
         const outdoor=[tees[i],[dst[0],edgeY,z],[dst[0],edgeY,dst[2]]];
         utility('hall-water-'+kind+'-'+i,kind,outdoor,branchR,tone,true);
+        for(let yy=edgeY+1.40;yy<frontY-.67;yy+=4.35){
+          box(dst[0]-branchR,yy-.11,.39,branchR*2,.22,z-.44,'#758b97');
+          beam([dst[0],yy-.068,z],[dst[0],yy+.068,z],branchR*1.24,'#b6cbd4',8);
+        }
+        beam([dst[0],edgeY-.08,dst[2]],[dst[0],edgeY+.08,dst[2]],branchR*1.36,'#a6bcbc',8);
         m.part(3,i);m.group(hall.coolingPaths?'liquid':'air');
         utility('hall-water-port-'+kind+'-'+i,kind,[outdoor.at(-1),dst],branchR,tone,true);
         m.part(0);m.group('none');
@@ -852,8 +940,8 @@
         stops.push({key,title,text,scope,segments,points,point:points.at(-1)});
       }
       const cable=pts=>segment('cable',pts),enclosed=pts=>segment('enclosed',pts),transfer=pts=>segment('transfer',pts);
-      stop('sub-incoming','站内进线端子','从园区内的进线端子出发。画面跟随三相导体中的一相，其他两相并列布置。','yard',[cable(yard.incoming)]);
-      stop(main.key,(branchIndex+1)+' 号主变压器','沿所选主变的一次引线到高压套管。一次与二次绕组通过磁场传能，穿过变压器的段落表示能量转换。','yard',[cable(main.primary),transfer(main.coupling)]);
+      stop('sub-incoming','站内进线端子','从园区站的一回进线中选一相，沿引线进入封闭式高压母线。这里演示共用母线的代表支路，场址 A、B 路的独立性需在接入方案中核对。','yard',[cable(yard.incoming)]);
+      stop(main.key,(branchIndex+1)+' 号主变压器','电能沿高压母线分到 '+(branchIndex+1)+' 号主变，经套管进入一次绕组。绕组之间靠磁场传能，虚线表示这段转换。','yard',[enclosed(main.enclosure),cable(main.primary),transfer(main.coupling)]);
       const end=main.secondary.at(-1),inputBus=main.bus;
       stop('sub-switchgear','站内中压开关设备','二次侧引线从套管下引，沿槽道接入这台主变对应的进线间隔，再进入封闭母线。壳内按中心线示意。','yard',[cable(main.secondary),enclosed([end,[inputBus[0],inputBus[1],2.53],inputBus])]);
       stop('sub-feeder','机房 '+(hall.index+1)+' 的站内馈线','沿站内母线到所选出线间隔，经开关触头送入该机房馈线柜。柜内路径表示电气连接。','yard',
@@ -865,6 +953,54 @@
       stop(p.conversion,titles[p.conversion],explanation+'柜内段按原理示意。','hall',[cable(p.toConverter),transfer(p.converterInside)]);
       stop('rowdist','第 '+(rack.rowIndex+1)+' 列'+(ac?'交流列头柜':'直流列端配电柜'),'沿设施输出桥架到这一列机柜的进线端。本次跟随 '+feed+' 路支路，柜内按母排与分支端子示意。','hall',[cable(row.input),enclosed(row.outputs[feed])]);
       return {hallIndex:index,hallNumber:hall.index+1,rackIndex,profile,slot,feed,yardUnit:branchIndex+1,architecture:config.architecture||'交流 UPS',stops};
+    };
+    // Device inspection and guided tours share the same conductor geometry.
+    // A transformer link terminates at a bushing, never across the insulation.
+    const inspectionPlans=new Map();
+    model.getInspectionLines=(keys,index)=>{
+      const hall=plan.dims[index],circuits=[];
+      const add=(from,to,points)=>{
+        if(keys.includes(from)&&keys.includes(to))circuits.push({from,to,points});
+      };
+      if(keys.some(key=>key.startsWith('sub-')||['switchgear','transformer','rowdist',hall.powerPaths.conversion].includes(key))){
+        const main=keys.find(key=>key.startsWith('sub-transformer'));
+        const unit=Number(main?.split('-')[2])||1;
+        const id=index+'-power-'+unit;
+        if(!inspectionPlans.has(id)){
+          const tour=model.getPowerTour({yardUnit:unit},index);
+          let origin,lead=[];
+          const wiring=[];
+          for(const step of tour.stops){
+            for(const segment of step.segments){
+              if(segment.kind==='transfer')break;
+              lead.push(...segment.points);
+            }
+            if(step.key==='hall-entry')continue;
+            if(origin)wiring.push({from:origin,to:step.key,points:lead});
+            origin=step.key;lead=[];
+          }
+          inspectionPlans.set(id,wiring);
+        }
+        for(const line of inspectionPlans.get(id))add(line.from,line.to,line.points);
+      }
+      const plant=keys.find(key=>key.startsWith('cooling-unit-'));
+      if(plant&&(keys.includes('air')||keys.includes('liquid'))){
+        const id=index+'-'+plant;
+        if(!inspectionPlans.has(id)){
+          const tour=model.getCoolingTour({coolingUnit:Number(plant.slice(13))},index);
+          const supply=tour.outbound.slice(0,2),back=tour.inbound.slice(-2);
+          inspectionPlans.set(id,tour.hallIndex===index?[
+            {from:plant,to:supply[1].key,points:supply.flatMap(s=>s.points)},
+            {from:back[0].key,to:plant,points:back.flatMap(s=>s.points)}
+          ]:[]);
+        }
+        for(const line of inspectionPlans.get(id))add(line.from,line.to,line.points);
+      }
+      if(hall.coolingPaths?.rackIndex===hall.demoRackIndex){
+        add('liquid','rack',hall.coolingPaths.supply);
+        add('rack','liquid',hall.coolingPaths.return);
+      }
+      return circuits;
     };
     const rigCache=new Map();
     model.getRackRig=(rig,apply=true)=>{
@@ -906,6 +1042,10 @@
     }
     const put=(n,pos)=>{anchors[n.id]=m.world(pos);};
     const metal='#9cabb2',edge='#becbd0',body='#293c47',slot='#192b34',dark='#354b58';
+    // Flush perforations and connector inserts need just the visible face, not a box per hole.
+    function frontInset(x,y,z,width,height,tone){
+      m.face([[x,y,z],[x,y,z+height],[x,y+width,z+height],[x,y+width,z]],tone);
+    }
     item(frameNode);put(frameNode,[4.3,4,9.1]);
     box(0,0,0,10,8,.40,dark,'#82919a');box(0,0,17.66,10,8,.34,'#657b88','#a8b7bf');
     box(9.62,.18,.37,.32,7.64,17.29,'#3a525d','#7c8d93');
@@ -913,7 +1053,7 @@
     for(const xx of [.12,9.48])for(const yy of [.18,7.48])box(xx,yy,.34,.34,.34,17.35,'#607886',metal);
     for(const yy of [.49,7.28]){
       box(.44,yy,.64,.24,.20,16.05,'#8f9c9f',metal);
-      for(let i=0;i<25;i++)box(.415,yy+.033,.88+i*.62,.04,.13,.17,'#283b44');
+      for(let i=0;i<25;i++)frontInset(.415,yy+.033,.88+i*.62,.13,.17,'#283b44');
     }
     // Two mesh-faced leaves swing into the physical service aisle. Hinges remain on their frame posts.
     const hinges=[m.world([-.035,.20,0]),m.world([-.035,7.8,0])];
@@ -922,7 +1062,7 @@
       item(doorNode,part);box(-.165,y0,.44,.13,wide,17.14,'#344954','#768892');
       for(const yy of [y0+.04,y0+wide-.15])box(-.25,yy,.46,.10,.14,17.10,'#697f8a',edge);
       for(const zz of [.5,9.35,17.22])box(-.25,y0+.12,zz,.10,wide-.22,.23,'#657a85',metal);
-      for(let q=0;q<29;q++)for(let k=0;k<3;k++)box(-.184,y0+.27+k*1.12,.98+q*.55,.028,.90,.17,'#1b2d37');
+      for(let q=0;q<29;q++)for(let k=0;k<3;k++)frontInset(-.184,y0+.27+k*1.12,.98+q*.55,.90,.17,'#1b2d37');
       const latchY=side?y0+.25:y0+wide-.47;
       box(-.31,latchY,8.2,.22,.20,1.35,'#7a8e99','#c0cbd0');box(-.43,latchY+.035,8.52,.15,.13,.68,'#9caeb3',edge);
       const hy=side?7.76:.18;
@@ -938,20 +1078,49 @@
     function boardDetail(server,bottom){
       const floor=bottom+.09,powerZ=floor+.17,front=-4.78;
       boardBounds=[];
-      for(const x of [front-.23,1.10])for(const y of [.96,6.99])for(const z of [bottom-.12,bottom+(pcie?1.66:.63)])boardBounds.push(m.world([x,y,z]));
+      for(const x of [front-.23,1.10])for(const y of [.96,6.99])for(const z of [bottom-.12,bottom+(pcie?1.66:.88)])boardBounds.push(m.world([x,y,z]));
       item(server);
       box(front,1.14,bottom,5.64,5.62,.09,'#6a7b82','#a7b5ac');
-      box(front+.10,1.24,floor,5.37,5.39,.14,'#22564a','#438575');
-      for(const y of [1.15,6.64])box(front,y,bottom+.05,5.60,.11,.22,'#849493',edge);
-      for(const y of [1.43,6.23])box(front-.07,y,bottom+.045,.10,.39,.20,'#acb9b1',metal);
+      box(front+.10,1.24,floor,5.37,5.39,.14,'#16362f','#225142');
+      for(const y of [1.15,6.64]){
+        box(front,y,bottom+.05,5.60,.11,.22,'#849493',edge);
+        rect(front+.19,y+.032,5.15,.045,bottom+.275,'#3e5361');
+        for(const x of [front+.12,-2.6,.38])m.cylinder(x,y+.055,bottom+.27,.041,.024,'#52616b',metal,6);
+      }
+      for(const y of [1.43,6.23]){
+        box(front-.07,y,bottom+.045,.10,.39,.20,'#acb9b1',metal);
+        box(front-.17,y+.055,bottom+.12,.14,.28,.075,'#246982','#73bfbe');
+      }
+      // The edge connector, capacitors and passive tracks stay below the raised power branches.
+      box(.36,5.86,powerZ-.04,.25,.76,.15,slot,'#50656b');
+      for(let i=0;i<7;i++)rect(.32,5.91+i*.095,.17,.042,powerZ+.115,'#c9a268');
+      for(const x of [-4.25,-3.28,-2.17,-1.20]){
+        for(let k=0;k<4;k++)rect(x+k*.045,1.78,.016,4.19,powerZ-.025,'#397763');
+      }
+      for(const y of [2.03,3.28,4.35,5.60]){
+        for(const x of [.10,.33]){
+          m.cylinder(x,y,powerZ-.03,.089,.22,body,'#c5cfc9',8);
+          rect(x-.055,y-.009,.11,.018,powerZ+.195,'#68797e');
+        }
+      }
       for(const x of [-4.4,-3.58,-2.76,-1.94,-1.12,-.30]){
         box(x,1.55,powerZ-.035,.49,.22,.12,'#424a52','#67716e');
         box(x+.04,1.60,powerZ+.09,.39,.12,.035,'#b09063');
       }
       if(!pcie){
         for(const y of [2.62,4.98]){
-          box(-.57,y-.39,powerZ-.025,.74,.77,.10,'#617677','#9aa8a0');
-          box(-.49,y-.30,powerZ+.074,.57,.60,.07,'#916e56','#bd9e7d');
+          box(-.89,y-.53,powerZ-.025,1.06,1.06,.08,'#162728','#293538');
+          box(-.78,y-.42,powerZ+.055,.84,.84,.12,'#78878c','#bdc9c8');
+          box(-.70,y-.34,powerZ+.175,.68,.68,.06,'#956c45','#ca9f69');
+          for(let j=0;j<9;j++)rect(-.665+j*.075,y-.29,.022,.58,powerZ+.24,'#9e7149');
+          for(const x of [-1.21,-1.05])box(x,y-.54,powerZ-.03,.09,1.1,.17,'#1f342f','#769777');
+        }
+        // Low-profile chokes on the central regulator strip clear both coolant rails.
+        for(let i=0;i<8;i++){
+          const x=-4.39+i*.34;
+          box(x,3.56,powerZ-.03,.23,.40,.12,'#15282c','#435053');
+          rect(x+.03,3.62,.17,.28,powerZ+.095,'#939d9b');
+          rect(x+.055,3.50,.12,.055,powerZ-.02,'#c79e70');
         }
       }
       for(const g of t.gpus.filter(g=>g.serverId===server.id)){
@@ -962,15 +1131,24 @@
           box(x-1.50,y-.042,powerZ+.12,3.15,.082,1.03,'#27644f','#75937a');
           box(x-.46,y-.094,powerZ+.37,.86,.052,.52,'#3a4348','#73848a');
           box(x-.29,y-.14,powerZ+.46,.55,.048,.32,'#9da6a0','#d4c79f');
-          for(let n=0;n<5;n++)box(x+.65+n*.12,y-.10,powerZ+.32,.06,.09,.60,'#576a70','#849595');
+          for(let n=0;n<7;n++)box(x+.60+n*.12,y-.18,powerZ+.32,.06,.14,.66,'#576a70','#a6b4b6');
+          for(let pad=0;pad<18;pad++)box(x-1.23+pad*.15,y-.075,powerZ+.15,.08,.04,.055,'#c79e70');
+          for(const side of [-1,1])for(let k=0;k<4;k++){
+            const xx=x-.48+k*.25;
+            box(xx,y-.115,powerZ+(side===1?.94:.215),.19,.075,.10,'#1a282b','#4c5e62');
+          }
           box(x-1.54,y-.14,powerZ+.10,.12,.29,1.16,'#8999a0',edge);
           gpuLocations[g.id]=[x,y-.14,powerZ+.62];
         }else{
           const x=-3.86+Math.floor(g.index/2)*1.75,y=2.64+(g.index%2)*2.31;
-          box(x-.58,y-.56,powerZ-.03,1.16,1.12,.12,'#315648','#638a70');
+          box(x-.62,y-.60,powerZ-.03,1.24,1.20,.05,'#102522','#172b2a');
+          box(x-.58,y-.56,powerZ+.02,1.16,1.12,.07,'#315648','#638a70');
           box(x-.47,y-.44,powerZ+.09,.94,.88,.12,'#2f383c','#737e82');
           box(x-.245,y-.245,powerZ+.21,.49,.49,.075,'#a5afa7','#d6d4b9');
-          for(const side of [-1,1])for(let k=0;k<4;k++)box(x+side*.35-.047,y-.32+k*.18,powerZ+.215,.094,.137,.04,'#455057','#62716f');
+          for(const side of [-1,1]){
+            for(let k=0;k<4;k++)box(x+side*.35-.047,y-.32+k*.18,powerZ+.215,.094,.137,.04,'#455057','#62716f');
+            for(let k=0;k<7;k++)rect(x-.43+k*.134,y+side*.49-.034,.077,.07,powerZ+.092,'#d2bb84');
+          }
           gpuLocations[g.id]=[x,y,powerZ+.285];
         }
         put(g,gpuLocations[g.id]);
@@ -987,7 +1165,13 @@
       }
       box(.65,serverYMin,bottom,6.70,serverYMax-serverYMin,high,'#536d76','#8da2a7');
       box(.50,serverYMin+.07,bottom+.044,.16,serverYMax-serverYMin-.14,high-.075,'#304b56','#a8b4b6');
-      for(let j=0;j<7;j++)box(.459,serverYMin+.51+j*.49,bottom+high*.35,.048,.33,Math.max(.045,high*.28),'#182f39');
+      for(let j=0;j<7;j++)frontInset(.487,serverYMin+.51+j*.46,bottom+high*.30,.32,high*.36,'#11252f');
+      for(let j=0;j<2;j++){
+        const port=serverYMin+3.84+j*.48;
+        box(.42,port,bottom+high*.21,.09,.38,high*.54,'#768992','#afc3c7');
+        frontInset(.413,port+.036,bottom+high*.275,.30,high*.39,slot);
+        frontInset(.408,port+.07,bottom+high*.28,.062,high*.12,j?'#84d7b8':'#ffc46e');
+      }
       for(const yy of [serverYMin+.18,serverYMax-.34])box(.36,yy,bottom+high*.13,.16,.13,high*.62,'#9eafb1','#c4cfc9');
       box(.43,serverYMax-.62,bottom+high*.58,.04,.15,Math.max(.05,high*.15),'#83cfc4');
     }
@@ -1005,7 +1189,21 @@
     // Distinct power-supply bays, retention handles, contacts and perforated enclosure panels.
     const slots=t.modules,rows=Math.ceil(slots.length/2),rackY0=1.20,slotW=2.78;
     const upper=17.28,room=5.52,step=room/rows,slotH=Math.min(1.95,step-.18);
-    const moduleLoc={};
+    const moduleLoc={},moduleInputs={};
+    function fanGrille(y,z,radius){
+      // Each blade has a pitched leading edge. The guards, fan and housing are all on the moving module.
+      const polar=(x,r,a)=>[x,y+radius*r*Math.cos(a),z+radius*r*Math.sin(a)];
+      beam([.247,y,z],[.215,y,z],radius,slot,16);
+      for(let i=0;i<7;i++){
+        const a=i*TAU/7;
+        m.face([polar(.19,.18,a),polar(.21,.89,a-.28),polar(.18,.96,a-.66),polar(.16,.23,a-.73)],'#6b808a');
+      }
+      beam([.187,y,z],[.133,y,z],radius*.27,metal,10);
+      for(const offset of [-.55,0,.55]){
+        const dz=radius*offset,dy=radius*Math.sqrt(1-offset*offset);
+        beam([.12,y-dy,z+dz],[.12,y+dy,z+dz],.021,edge,5);
+      }
+    }
     for(const md of slots){
       const j=md.index,yy=rackY0+(j%2)*2.90,zz=upper-(Math.floor(j/2)+1)*step+.06;
       item(frameNode);box(.63,yy-.05,zz-.14,7.3,slotW+.10,.14,'#536873',metal);
@@ -1013,24 +1211,36 @@
       item(md,8);put(md,[.31,yy+slotW*.50,zz+slotH*.53]);moduleLoc[md.id]=[.24,yy+slotW*.53,zz+slotH*.5];
       box(.41,yy+.04,zz+.05,5.76,slotW-.08,slotH-.09,'#7a8d94','#adbcc1');
       box(.245,yy,zz,.23,slotW,slotH,'#657e87','#c4cece');
-      for(let v=0;v<3;v++)for(let k=0;k<6;k++){
-        const zc=zz+.20+v*(slotH-.46)/3;
-        box(.215,yy+.22+k*.24,zc,.04,.14,Math.max(.07,slotH*.09),'#243d48');
+      const left=md.feed==='A',inputY=moduleLoc[md.id][1]+(left?-.75:.62);
+      const inputZ=moduleLoc[md.id][2]-.13,feedColor=left?'#e7a85b':'#78c1dc';
+      moduleInputs[md.id]=[.25,inputY,inputZ];
+      box(.16,inputY-.28,inputZ-.25,.105,.56,.50,'#283943','#435764');
+      frontInset(.145,inputY-.20,inputZ-.16,.40,.32,'#0c171c');
+      for(const offset of [-.105,.105])frontInset(.135,inputY+offset-.023,inputZ-.08,.046,.16,'#dbb269');
+      fanGrille(yy+(left?1.61:.91),zz+slotH*.47,Math.min(.52,slotH*.32));
+      const lid=zz+slotH-.035;
+      for(let k=0;k<11;k++){
+        for(const dy of [.33,1.53])rect(.95+k*.41,yy+dy,.18,.90,lid,'#344e5a');
       }
-      for(let k=0;k<8;k++)rect(.99+k*.58,yy+.23,.29,slotW-.46,zz+slotH-.021,'#73888e');
+      for(const y of [yy+.12,yy+slotW-.18])box(.55,y,lid-.005,5.4,.067,.043,'#526670',edge);
+      for(const x of [.77,5.78])for(const y of [yy+.26,yy+slotW-.26])m.cylinder(x,y,lid,.071,.032,'#43545a',metal,6);
+      rect(5.32,yy+.65,.59,1.42,lid,'#d8e1df');
+      for(let k=0;k<5;k++)rect(5.39+k*.088,yy+.75,.042,k%2?.75:1.14,lid+.009,'#42525a');
       const hy=yy+slotW-.52,hz=zz+slotH*.25,hh=slotH*.48;
       beam([.19,hy,hz],[-.035,hy,hz],.076,'#cfcec2',6);
       beam([-.035,hy,hz],[-.035,hy,hz+hh],.076,'#c6c8bf',6);
       beam([-.035,hy,hz+hh],[.19,hy,hz+hh],.076,'#c6c8bf',6);
-      box(.09,yy+.15,zz+slotH-.26,.16,.50,.12,md.feed==='A'?'#d6a266':'#77b1c0');
+      box(.09,yy+.15,zz+slotH-.26,.16,.50,.12,feedColor);
+      box(.07,hy-.14,zz+.12,.18,.28,.15,'#2d414f',feedColor);
+      frontInset(.055,hy-.10,zz+.15,.20,.09,feedColor);
       box(.19,yy+1.0,zz+slotH-.23,.055,.17,.09,'#98d7c0');
       for(let k=0;k<4;k++)box(6.17,yy+.44+k*.43,zz+slotH*.30,.18,.18,slotH*.29,'#bd9c65',metal);
     }
     const buses=t.buses||[];
     for(const bus of buses){
-      const n=Math.max(1,buses.length),zz=n>1?serverPorts[bus.serverIds[0]][2]+.18:10.96;
+      const zz=pcie?serverPorts[bus.serverIds[0]][2]+.18:10.96;
       item(bus);put(bus,[.71,6.81,zz]);
-      if(n>1)box(.65,6.58,zz-.09,1.25,.40,.20,'#af8e67','#d0b482');
+      if(pcie)box(.65,6.58,zz-.09,1.25,.40,.20,'#af8e67','#d0b482');
       else{box(.67,6.56,1.05,.26,.25,15.47,'#a88b65','#cfb385');box(.67,6.53,zz,.26,.55,.23,'#a58b68','#d6bb8b');}
     }
     // Each edge is tied to the topology source and destination. No spatial nearest-neighbor inference.
@@ -1062,14 +1272,17 @@
         const trayX=max[0]+Math.max(.20,size[0]*.17)+offset,topX=max[0]-size[0]*.14,exit=[source[0]+offset,source[1],source[2]+.035];
         wire(e,[exit,[exit[0],exit[1],ceiling],[trayX,exit[1],ceiling],[trayX,pin[1],ceiling],[topX,pin[1],ceiling],[topX,pin[1],pin[2]],[pin[0],pin[1],pin[2]]],Math.max(.018,Math.min(.054,size[2]*.014)),to.feed==='A'?'#a99b83':'#79929a',true);
       }else if(from.kind==='pdu'&&to.kind==='psu'){
-        const dst=moduleLoc[to.id],left=from.feed==='A',pY=left?.76:7.23,tipY=left?dst[1]-.75:dst[1]+.62;
-        wire(e,[[.44,pY,16.39],[.44,pY,dst[2]-.46],[.45,pY,dst[2]-.46],[.17,pY,dst[2]-.46],[.11,tipY,dst[2]-.34],[.25,tipY,dst[2]-.13]],.074,left?'#a79070':'#7796a2');
+        const input=moduleInputs[to.id],left=from.feed==='A',pY=left?.76:7.23;
+        const z=input[2]-.28,tip=[.075,input[1],input[2]];
+        wire(e,[[.44,pY,16.39],[.44,pY,z],[.17,pY,z],[.065,pY+(left?.12:-.12),z],
+          [.065,input[1]+(left?-.16:.16),z+.065],tip,input],.071,left?'#c39662':'#70abc6');
+        beam(input,tip,.126,body,8);
       }else if(from.kind==='psu'&&to.kind==='bus'){
-        const v=moduleLoc[from.id],yy=6.64,zz=buses.length===1?10.96:serverPorts[to.serverIds[0]][2]+.18;
-        const tipY=from.feed==='A'?v[1]-.75:v[1]+.62;
-        wire(e,[[.25,tipY,v[2]-.13],[.61,tipY,v[2]-.13],[.61,v[1],v[2]],[6.22,v[1],v[2]],[7.77,v[1],v[2]],[7.77,yy,v[2]],[7.77,yy,zz],[.91,yy,zz]],.073,'#9f8972');
+        const v=moduleLoc[from.id],yy=6.64,zz=pcie?serverPorts[to.serverIds[0]][2]+.18:10.96;
+        const input=moduleInputs[from.id];
+        wire(e,[input,[.61,input[1],input[2]],[.61,v[1],v[2]],[6.22,v[1],v[2]],[7.77,v[1],v[2]],[7.77,yy,v[2]],[7.77,yy,zz],[.91,yy,zz]],.073,'#9f8972');
       }else if(from.kind==='bus'&&to.kind==='server'){
-        const dst=serverPorts[to.id],zz=dst[2],busZ=buses.length===1?10.96:serverPorts[from.serverIds[0]][2]+.18;
+        const dst=serverPorts[to.id],zz=dst[2],busZ=pcie?serverPorts[from.serverIds[0]][2]+.18:10.96;
         wire(e,[[.91,6.64,busZ],[.85,6.64,busZ],[.85,6.64,zz],[.64,6.86,zz],dst],.057,'#9f9787');
       }else if(from.kind==='server'&&to.kind==='gpu'&&gpuLocations[to.id]){
         const dst=gpuLocations[to.id],src=serverPorts[from.id],plane=low+from.index*unitH+.255;
@@ -1135,11 +1348,14 @@
       for(const [n,p] of [[hoseS,qS],[hoseR,qR]]){
         item(n);beam([p[0]-.13,p[1],p[2]],[p[0]+.13,p[1],p[2]],.13,'#afbbb4',8);
         beam([p[0]-.07,p[1],p[2]],[p[0]+.02,p[1],p[2]],.145,brass,8);
+        beam([p[0]-.20,p[1],p[2]],[p[0]-.12,p[1],p[2]],.11,n===hoseS?cold:warm,8);
       }
       // Two separate common headers have one tee per plate. Take only the prefix
       // ending at that plate, so a branch never detours to a neighboring GPU.
+      // Supply and return headers sit on opposite edges. The longer branch runs
+      // outside the shorter one on each side, so their elbows cannot intersect.
       const positions=chips.map(g=>{const [x,y]=gpuLocations[g.id],row=g.index%2;
-        return {g,x,y,sx:x-.68-.15*row,rx:x+.61+.15*row};});
+        return {g,x,y,sx:x-.68-.15*(1-row),rx:x+.61+.15*row};});
       const hotHeaderIds=[];
       function header(start,n,axis,tone){
         const tees=[start,...positions.map(p=>[p[axis],start[1],start[2]]).sort((a,b)=>b[0]-a[0])];
@@ -1157,13 +1373,24 @@
         const plate=fitting(g,'CP',g.label+' 冷板','supply','gpu',[x,y,channel]);
         plate.gpuNumber=g.number;
         item(plate);
-        box(x-.45,y-.42,z,.90,.84,.072,'#aa7550','#c99d70');
-        for(const edgeY of [y-.405,y+.37])box(x-.43,edgeY,z+.072,.86,.035,.084,'#a48265','#ccb18c');
-        for(const dx of [-.375,.375])for(const dy of [-.315,.315])
-          m.cylinder(x+dx,y+dy,z+.072,.034,.045,'#75888e','#c1ceca',8);
+        box(x-.48,y-.45,z,.96,.90,.045,'#985b35','#d7a36d');
+        box(x-.45,y-.42,z+.045,.90,.84,.027,'#a26943','#945f42');
+        for(const edgeY of [y-.405,y+.37])box(x-.43,edgeY,z+.072,.86,.035,.084,'#aa7650','#e6b888');
+        for(const dx of [-.375,.375])for(const dy of [-.315,.315]){
+          m.cylinder(x+dx,y+dy,z+.072,.049,.054,'#47555d','#c1ceca',6);
+          rect(x+dx-.027,y+dy-.008,.054,.016,z+.13,'#46555d');
+        }
+        for(const side of [-1,1]){
+          const portX=x+side*.40,portY=y-side*.21;
+          // A cut section exposes the inlet and outlet with a metal compression collar.
+          beam([portX,portY,channel],[portX+side*.11,portY,channel+.014],.078,brass,8);
+          box(x+(side===1?-.31:-.115),y+side*.106-.021,z+.072,.425,.042,.078,'#bd7a4c','#e3b07d');
+        }
         const mid=[x,y,channel],sTee=supplyTee(sx),rTee=returnTee(rx);
-        const supply=[[sx,boardS[1],deck],[sx,y+.21,deck],[x-.40,y+.21,channel],[x+.22,y+.21,channel],[x+.22,y,channel],mid];
-        const ret=[mid,[x-.22,y,channel],[x-.22,y-.21,channel],[x+.40,y-.21,channel],[rx,y-.21,boardR[2]],[rx,boardR[1],boardR[2]]];
+        const supply=[[sx,boardS[1],deck],[sx,y+.31,deck],[sx+.09,y+.21,deck],
+          [x-.40,y+.21,channel],[x+.22,y+.21,channel],[x+.22,y,channel],mid];
+        const ret=[mid,[x-.22,y,channel],[x-.22,y-.21,channel],[x+.40,y-.21,channel],
+          [rx-.09,y-.21,boardR[2]],[rx,y-.31,boardR[2]],[rx,boardR[1],boardR[2]]];
         const inlet=fitting(g,'CP-IN',g.label+' 冷板供液支管','supply','gpu',supply[1]);
         const outlet=fitting(g,'CP-OUT',g.label+' 冷板回液支管','return','gpu',ret[4]);
         inlet.gpuNumber=outlet.gpuNumber=g.number;
@@ -1201,7 +1428,7 @@
     return geometry;
   }
 
-  const pitch0=.565,yaw0=-.61;
+  const pitch0=.535,yaw0=-.52,overviewZoom=1.045;
   function projectPoint(p,cam) {
     const u=p[0]*cam.ca-p[1]*cam.sa,v=p[0]*cam.sa+p[1]*cam.ca;
     return [cam.cx+u*cam.scale,cam.cy+(v*cam.sp-p[2]*cam.cp)*cam.scale,v*cam.cp+p[2]*cam.sp];
@@ -1241,10 +1468,10 @@
 
   // x/y are the label's bottom-center anchor. For axis-aligned obstacles a nearest free placement
   // has each coordinate either at the desired value or touching a viewport / obstacle boundary.
-  function zonePlacement(point,w,h,viewport,blocked){
+  function zonePlacement(point,w,h,viewport,blocked,below=false){
     const [px,py]=point,half=w/2,left=half+4,right=viewport.width-half-4,top=h+4,bottom=viewport.height-30;
     if(left>right||top>bottom)return null;
-    const idealX=clamp(px,left,right),idealY=clamp(py-14,top,bottom);
+    const idealX=clamp(px,left,right),idealY=clamp(below?py+h+15:py-14,top,bottom);
     const xs=[idealX,left,right],ys=[idealY,top,bottom];
     const keepOut=[...blocked,{left:px-3,right:px+3,top:py-3,bottom:py+3}];
     for(const r of keepOut){
@@ -1315,6 +1542,7 @@
       varying vec3 vColor,vWorld,vNormal,vTag;
       varying float vGate;varying vec3 vInfo;
       uniform float uPass,uCut,uTime,uLoad,uShadowScale,uCircuit,uObserve;uniform vec4 uCuts,uAim,uRig,uWindow,uScope;uniform float uOverlay,uSource;
+      uniform vec2 uSection;
       uniform vec3 uSelection;
       uniform vec4 uView;
       uniform sampler2D uShadow,uRoles;
@@ -1324,13 +1552,17 @@
         vec3 right=normalize(vec3(.64,-.56,0.));
         vec2 uv=vec2(dot(p,right)/95.,dot(p,cross(light,right))/86.)*.5+.5;
         float d=.5-dot(p,light)/232.,r=uShadowScale;
-        return (blocked(uv+vec2(-r,-r)*.75,d)+blocked(uv+vec2(r,-r)*.75,d)+blocked(uv+vec2(-r,r)*.75,d)+blocked(uv+vec2(r,r)*.75,d))*.25;
+        vec2 f=fract(uv/r-.5),base=uv-f*r;
+        float a=mix(blocked(base,d),blocked(base+vec2(r,0.),d),f.x);
+        float b=mix(blocked(base+vec2(0.,r),d),blocked(base+vec2(r,r),d),f.x);
+        return mix(a,b,f.y);
       }
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.5453);}
       void main(){
         float part=vTag.y,mat=vTag.z;
         bool realPanel=uRig.x>=0.&&part==10.&&abs(vInfo.x-uRig.x)<.2&&abs(vInfo.y-uScope.x-1.)<.2;
         if(part>=1.&&part<=2.&&vWorld.y>vGate)discard;
+        if(part>=1.&&part<=2.&&(vInfo.x-uSection.x)*uView.y>0.&&vWorld.z>uSection.y)discard;
         float channel=mat>=13.?4.:mat==9.?1.:mat==11.?3.:2.;
         if(mat>=9.&&(uCircuit>4.5||uPass!=0.||(uObserve>.5&&abs(channel-uObserve)>.25)))discard;
         if(uPass==1.){vec2 enc=fract(gl_FragCoord.z*vec2(1.,255.));enc.x-=enc.y/255.;gl_FragColor=vec4(enc,0.,1.);return;}
@@ -1342,21 +1574,34 @@
         vec3 n=normalize(vNormal),eye=vec3(uView.y*uView.w,uView.x*uView.w,uView.z),h=normalize(light+eye);
         float top=max(0.,n.z),nd=max(0.,dot(n,light)),nv=max(0.,dot(n,eye)),fres=pow(1.-nv,3.);
         float sh=shadowAt(vWorld+n*.025);
-        vec3 hemi=mix(vec3(.47,.52,.57),vec3(.80,.85,.88),top);
-        vec3 col=vColor*(hemi*.72+vec3(.49,.46,.40)*nd*(1.-sh*.82));
-        col*=1.-sh*.17;
+        vec3 hemi=mix(vec3(.56,.64,.73),vec3(.82,.88,.95),top);
+        vec3 col=vColor*(hemi*.74+vec3(.57,.54,.49)*nd*(1.-sh*.89));
+        col*=1.-sh*.12;
+        if(part<3.)col*=1.-.18*(1.-top)*(1.-smoothstep(.46,2.4,vWorld.z));
         if(mat==1.||mat==6.||mat==7.){
-          float glint=pow(max(dot(n,h),0.),22.)*.34;
+          float glint=pow(max(dot(n,h),0.),22.)*.27;
           col+=vec3(.12,.16,.18)*(fres+.23*top)+vec3(.88,.84,.72)*glint*(1.-sh);
           if(mat==7.)col+=vec3(.075,.032,.006);
           if(mat==1.&&top>.9)col+=vec3(.012)*sin(vWorld.y*3.4);
+          if(mat==1.&&part==1.&&top<.1){
+            float seam=abs(fract((vWorld.x+vWorld.y)*.8)-.5);
+            col*=1.-.16*(1.-smoothstep(.0,.048,seam));
+          }
         }else if(mat==2.){
           vec3 ray=reflect(-eye,n);
-          float stripes=smoothstep(.25,.86,sin(vWorld.x*.155-vWorld.y*.14+vWorld.z*.65+ray.x*3.)*.5+.5);
-          vec3 sky=mix(vec3(.055,.16,.22),vec3(.45,.68,.70),clamp(.28+ray.z*.5+fres*.6+stripes*.26,0.,1.));
-          col=mix(col,sky,.69);col+=vec3(.12,.19,.18)*smoothstep(.90,1.,stripes)*(1.-sh*.7);
+          float horizon=smoothstep(.17,.85,fract(vWorld.z*.095+ray.x*.13));
+          float reflected=smoothstep(.76,.96,sin((vWorld.x-vWorld.y)*.44+ray.x*4.+vWorld.z*.12));
+          vec3 sky=mix(vec3(.037,.14,.225),vec3(.31,.62,.75),horizon+.32*fres);
+          col=mix(col,sky,.64)+vec3(.06,.095,.12)*reflected*(1.-sh*.65);
         }else if(mat==3.){
-          col*=.98+.045*hash(floor(vWorld.xy*2.7));col+=.012*vec3(.52,.72,.82)*sin(vWorld.y*.34);
+          float grain=hash(floor(vWorld.xy*7.));
+          col*=.985+.03*grain;
+          if(vWorld.z>.3&&top>.9){
+            vec2 slab=fract(vWorld.xy/4.);
+            vec2 edge=min(slab,1.-slab);
+            float joint=1.-smoothstep(.002,.018,min(edge.x,edge.y));
+            col*=.98+.037*hash(floor(vWorld.xy/4.))-.16*joint;
+          }
         }else if(mat==4.)col+=vec3(.004,.046,.013)*(.2+nd);
         else if(mat==5.)col=vColor*(.66+uLoad*.34)+vColor*.07;
         else if(mat==8.)col+=vec3(.008,.030,.036)*fres;
@@ -1393,7 +1638,9 @@
           float gray=dot(col,vec3(.23,.57,.20));col=mix(vec3(gray*.63,gray*.75,gray*.79),col,.12);
         }else if(role>.5){
           vec3 tone=role<1.5?vec3(.99,.56,.19):role<2.5?vec3(.18,.86,.76):role<3.5?vec3(1.,.78,.30):vec3(.76,.91,1.);
-          col=mix(col,tone,role>=2.5?.60:.49)+tone*(.11+.15*fres);
+          bool extracted=part==8.&&role>=2.5;
+          float tint=extracted?.23:role>=2.5?.60:.49;
+          col=mix(col,tone,tint)+tone*((extracted?.06:.11)+.15*fres);
         }
         gl_FragColor=vec4(clamp(col,0.,1.),1.);
       }`;
@@ -1407,9 +1654,9 @@
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error('场景着色器连接失败');
     gl.useProgram(prog);
     const vb=gl.createBuffer(),detailBuffer=gl.createBuffer(),U={};
-    for(const n of ['View','Screen','Cut','Time','Pass','Load','ShadowScale','Selection','Shadow','Circuit','Cuts','Aim','Rig','Pin','Pull','Scope','Window','Source','Overlay','Grid','PerLane','Roles','Observe'])U[n]=gl.getUniformLocation(prog,'u'+n);
+    for(const n of ['View','Screen','Cut','Time','Pass','Load','ShadowScale','Selection','Shadow','Circuit','Cuts','Aim','Rig','Pin','Pull','Scope','Window','Source','Overlay','Grid','PerLane','Roles','Observe','Section'])U[n]=gl.getUniformLocation(prog,'u'+n);
     const attrs=[['aPos',3,0],['aColor',3,12],['aNormal',3,24],['aMeta',3,36],['aPivot',2,48]].map(([n,k,off])=>[gl.getAttribLocation(prog,n),k,off]);
-    const shadowSize=Math.min(1536,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    const shadowSize=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
     function texture(size,data,height=size){
       const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
@@ -1490,11 +1737,13 @@
         gl.uniform1f(U.Source,detail.rowLocal);gl.uniform4fv(U.Grid,detail.grid);gl.uniform1f(U.PerLane,detail.perLane);
       }else{gl.uniform4f(U.Rig,-10,-10,0,0);gl.uniform4f(U.Window,0,0,0,1);gl.uniform4f(U.Scope,-10,0,1,1);}
       gl.uniform4f(U.View,cam.ca,cam.sa,cam.sp,cam.cp);
+      gl.uniform2f(U.Section,cam.openIndex,cam.sectionHeight);
       gl.uniform4f(U.Screen,2*cam.scale/cam.width,2*cam.scale/cam.height,2*cam.cx/cam.width-1,1-2*cam.cy/cam.height);
       gl.uniform4fv(U.Cuts,cam.cuts);gl.uniform4fv(U.Aim,cam.aim);gl.uniform1f(U.Circuit,cam.circuit);gl.uniform1f(U.Observe,cam.observing||0);gl.uniform1f(U.Cut,cam.cut);gl.uniform1f(U.Time,cam.time);gl.uniform1f(U.Load,cam.load);gl.uniform3fv(U.Selection,cam.highlight);
-      gl.uniform1i(U.Shadow,0);gl.uniform1f(U.ShadowScale,1.15/shadowSize);gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(U.Shadow,0);gl.uniform1f(U.ShadowScale,1/shadowSize);gl.activeTexture(gl.TEXTURE0);
       // The courtyard and hall shadows depend on roof removal. Cabinet animation uses its local material lighting.
-      const shadowStep=cam.cuts.reduce((sig,v)=>sig*11+Math.round(v*10),0);
+      const section=cam.sectionHeight<24?(cam.sa>0?1:-1)*Math.round(24-cam.sectionHeight):0;
+      const shadowStep=cam.cuts.reduce((sig,v)=>sig*11+Math.round(v*10),0)*51+25+section;
       if(hasShadow&&shadowStep!==lastShadow){
         gl.bindTexture(gl.TEXTURE_2D,fallback);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,shadowSize,shadowSize);
         gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1526,18 +1775,20 @@
       const sx=width/cam.width,sy=height/cam.height,active=cam.rig;
       const rig=model.getRackRig(active);
       const roles=[null,[1,.57,.20],[.18,.87,.77],[1,.78,.30],[.78,.91,1]];
-      function wash(rgb,role){
+      function wash(rgb,role,part){
         if(role===5){
           const gray=.23*rgb[0]+.57*rgb[1]+.20*rgb[2];
           return colorWord(rgb.map((v,k)=>gray*[.63,.75,.79][k]*.88+v*.12),false);
         }
-        const target=roles[role];return colorWord(rgb.map((v,k)=>target?v*(role>=3?.55:.68)+target[k]*(role>=3?.59:.40):v*1.06+.024),false);
+        const target=roles[role];
+        if(target&&role>=3&&part===8)return colorWord(rgb.map((v,k)=>v*.77+target[k]*.29),false);
+        return colorWord(rgb.map((v,k)=>target?v*(role>=3?.55:.68)+target[k]*(role>=3?.59:.40):v*1.06+.024),false);
       }
       if(rig!==detail||rig&&rig.stateVersion!==paletteVersion){
         detail=rig;
         if(detail){
           paletteVersion=detail.stateVersion;
-          for(const f of detail.faces){f.rigRole=detail.palette[f.rigId*4];f.ink=wash(f.rgb.map(v=>Math.min(1,v*1.14+.023)),f.rigRole);f.activeInk=f.ink;}
+          for(const f of detail.faces){f.rigRole=detail.palette[f.rigId*4];f.ink=wash(f.rgb.map(v=>Math.min(1,v*1.14+.023)),f.rigRole,f.part);f.activeInk=f.ink;}
         }
       }
       function triangle(a,b,c,ink,id){
@@ -1566,6 +1817,7 @@
         }
         for(const face of layer){
         const {part,hall,mat}=face,zone=face.group||0,isOuter=part===1||part===2;
+        if(isOuter&&(hall-cam.openIndex)*cam.sa>0&&face.points[0][2]>cam.sectionHeight)continue;
         const overlay=Boolean(face.rigId),owner=detail&&hall===active.hallIndex;
         if(owner&&!overlay&&(part===4||part===5)&&face.instance===active.rackIndex)continue;
         const panel=owner&&!overlay&&part===10&&face.instance===detail.ownerRow;
@@ -1646,7 +1898,7 @@
     function makeCanvas(){const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';c.setAttribute('aria-hidden','true');return c;}
     const ground=makeCanvas();let scene=makeCanvas();wrapper.append(ground,scene);
     const labelColors={it:'#77dfd7',cooling:'#ebae70',power:'#95b9e6'},labels={};
-    let project={},metrics={},mode='campus',selected=null,openIndex=0,circuit='all',yaw=yaw0,pitch=pitch0,zoom=1;
+    let project={},metrics={},mode='campus',selected=null,openIndex=0,circuit='all',yaw=yaw0,pitch=pitch0,zoom=overviewZoom;
     let cam=null,model=null,renderer=null,signature='',scheduled=0,dirty=true,disposed=false;
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
     let playing=!media.matches,cut=0,cutTarget=0,fx=0,fy=0,fz=0,activeTime=0,prev=0,groundKey='',delayed=0,inViewport=true;
@@ -1943,6 +2195,7 @@
         const node={rack:t,rowdist:t.rowdist,pdu:t.pdus.find(v=>v.id===psu?.pduId),psu,bus:t.buses.find(v=>v.id===psu?.busId),server:t.servers.find(v=>psu?.serverIds.includes(v.id))}[key];
         if(node&&geometry?.anchors[node.id])return geometry.anchor(node.id,rig.extraction);
       }
+      if(key==='sub-feeder'&&h)return h.powerPaths.outdoorSections[0][0];
       if(Object.hasOwn(model.anchors,key))return model.anchors[key];
       if(!h||mode!=='cutaway')return null;
       if(lastPick?.key===key)return lastPick.pos;
@@ -1954,6 +2207,15 @@
       for(const key of keys){
         const pt=equipmentAnchor(key);if(!pt)continue;
         const [x,y,depth]=projectPoint(pt,cam);out[key]={x,y,depth};
+      }
+      if(model&&!rackView.rig)for(const line of model.getInspectionLines(keys,openIndex)){
+        if(!out[line.from]||!out[line.to])continue;
+        const paths=out[line.from].paths??={};
+        paths[line.to]=line.points.map(point=>projectPoint(point,cam));
+        if(line.to==='sub-switchgear'){
+          const [x,y,depth]=paths[line.to].at(-1);
+          Object.assign(out[line.to],{x,y,depth});
+        }
       }
       return out;
     }
@@ -2010,15 +2272,16 @@
       }
       const cs=Math.cos(angle),sn=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
       const project=p=>[p[0]*cs-p[1]*sn,(p[0]*sn+p[1]*cs)*sp-p[2]*cp];
+      const routePoints=wide&&!directRig?model.getInspectionLines([key,...peers],openIndex).flatMap(route=>route.points):[];
       const boundsPoints=cooler?[cooler.min[0],cooler.max[0]].flatMap(x=>[cooler.min[1],cooler.max[1]].flatMap(y=>
-        [cooler.min[2],cooler.max[2]].map(z=>[x,y,z]))):points;
+        [cooler.min[2],cooler.max[2]].map(z=>[x,y,z]))):points.concat(routePoints);
       const xy=boundsPoints.map(project),x0=Math.min(...xy.map(p=>p[0])),x1=Math.max(...xy.map(p=>p[0])),y0=Math.min(...xy.map(p=>p[1])),y1=Math.max(...xy.map(p=>p[1]));
       const base=Math.min(W/190,H/Math.max(107,15+165*sp));
       const zone=zones.includes(key),h=model.plan.dims[openIndex],hallUnit=clamp(Math.min(h.w/32,h.d/23),.45,1.8);
       const sameYard=key.startsWith('sub-')&&peers.every(k=>k.startsWith('sub-'));
       const radius=directRig?.25:zone?19:yard?6.4:hallUnit*(small?1.48:2.75);
       const yardWidth=key==='sub-incoming'?16:key==='sub-switchgear'?11:9.0;
-      const padX=cooler?1.15:sameYard?(wide?6.3:yardWidth):radius*2.8,padY=cooler?1.15:sameYard?(wide?4.8:8.0):radius*1.8;
+      const padX=cooler?1.15:sameYard?(wide?8.0:yardWidth):radius*2.8,padY=cooler?1.15:sameYard?(wide?7.4:8.6):radius*1.8;
       const fit=Math.min(W*(cooler?.79:sameYard?.81:W<490?.61:.67)/(x1-x0+padX),H*(cooler?.73:sameYard?.67:.60)/(y1-y0+padY));
       const span=Math.max(.01,Math.hypot(x1-x0,y1-y0));
       const focusScale=pair?(W<500?clamp(fit,46/span,50/span):Math.max(fit,46/span)):fit;
@@ -2059,16 +2322,17 @@
       if(!keepPending)cancelPendingMove();cancelTravel();returnView=null;focusKey=null;focusSignature='';lastPick=null;aim=[0,0,0,0];wanted.fz=0;
       if(mode==='cutaway'&&model){
         const h=model.plan.dims[openIndex]||model.plan.dims[0];
-        const angle=-.96,elevation=.99,W=wrapper.clientWidth||850,H=wrapper.clientHeight||440;
+        const W=wrapper.clientWidth||850,H=wrapper.clientHeight||440;
+        const angle=W/H>1.6?-1.16:-.98,elevation=W/H>1.6?.82:.97;
         const sin=Math.abs(Math.sin(angle)),cos=Math.cos(angle),sp=Math.sin(elevation),base=Math.min(W/190,H/Math.max(107,15+165*sp));
-        const fit=Math.min(W*.75/(h.w*cos+h.d*sin),H*.76/((h.w*sin+h.d*cos)*sp+5*h.sz*Math.cos(elevation)));
-        wanted.fx=h.center[0];wanted.fy=h.center[1];wanted.zoom=clamp(fit/base,1.6,14);
+        const fit=Math.min(W*.81/(h.w*cos+h.d*sin),H*.85/((h.w*sin+h.d*cos)*sp+6.5*h.sz*Math.cos(elevation)));
+        wanted.fx=h.center[0];wanted.fy=h.center[1];wanted.fz=(W<540?1:2.2)*h.sz;wanted.zoom=clamp(fit/base,1.55,18);
         wanted.pitch=elevation;
         const d=Math.atan2(Math.sin(angle-wanted.yaw),Math.cos(angle-wanted.yaw));wanted.yaw+=d;return;
       }
       const a=key&&model?.anchors[key],base=mode==='cutaway'?.72:pitch0;
       wanted.fx=a?a[0]*.32:0;wanted.fy=a?a[1]*.26:0;
-      wanted.zoom=a?1.19:1;wanted.pitch=base+(a ? .065 : 0);
+      wanted.zoom=a?1.19:overviewZoom;wanted.pitch=base+(a ? .065 : 0);
       const direction=key==='cooling'?-.09:key==='power'?.08:0;
       const delta=Math.atan2(Math.sin(yaw0+direction-wanted.yaw),Math.cos(yaw0+direction-wanted.yaw));wanted.yaw+=delta;
     }
@@ -2089,6 +2353,7 @@
       if(notify&&next&&typeof options.onSelect==='function') options.onSelect(next);
     }
     const hallInfo=document.createElement('div'),hallMenu=document.createElement('select'),hallNote=document.createElement('span');
+    hallInfo.dataset.hallLegend='';
     hallInfo.style.cssText='position:absolute;z-index:2;left:9px;bottom:9px;max-width:calc(100% - 56px);display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:4px 7px;background:#0d1c29e8;border:1px solid #35515e;border-radius:5px;color:#bfd0d6;font:500 10px/1.3 system-ui,"PingFang SC",sans-serif;';
     hallMenu.setAttribute('aria-label','切换剖视机房');hallMenu.style.cssText='font:inherit;color:#b2dfd5;background:#142c34;border:1px solid #36555a;border-radius:3px;padding:1px 2px;cursor:pointer;color-scheme:dark';
     function switchHall(index){
@@ -2110,7 +2375,7 @@
       const message=cutaway?'净区 '+dims(h.lengthM)+' × '+dims(h.widthM)+' m · '+format(h.installed)+' 柜'+(h.symbols<h.installed?' · 图示 '+h.symbols+' 柜':'')+(h.detailScale?' · 局部放大':''):
         format(p.halls)+' 间机房 · '+format(p.racks)+' 柜'+(p.dims.length<p.halls?' · 图示 '+p.dims.length+' 间代表机房':'');
       if(hallNote.textContent!==message)hallNote.textContent=message;
-      const currentConfig=project.config||{};lineLegend.style.display=cutaway&&circuit!=='none'?'flex':'none';
+      const currentConfig=project.config||{};lineLegend.style.display=cutaway&&circuit!=='none'&&cam.width>=540?'flex':'none';
       for(const entry of lineLegend.children){const key=entry.dataset.circuit;entry.style.display=(circuit==='all'||key===circuit)&&(key!=='liquid'||currentConfig.cooling!=='风冷')?'':'none';}
       const ac=currentConfig.architecture==='交流 UPS'||!currentConfig.architecture,liquid=currentConfig.cooling!=='风冷';
       const connection={power:ac?'进线 → UPS → 列头柜 → A/B PDU → PSU':'进线 → 直流变换 → 列端柜 → 母线分支 → 柜端电源',
@@ -2166,8 +2431,9 @@
       wrapper.append(label);labels[key]=label;
     }
     const labelSizes=new WeakMap(),zoneDock=document.createElement('div');
-    zoneDock.setAttribute('role','group');zoneDock.setAttribute('aria-label','园区分区');
-    zoneDock.style.cssText='display:none;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 8px;background:#102330';
+    zoneDock.dataset.sceneDock='';
+    zoneDock.setAttribute('role','group');zoneDock.setAttribute('aria-label','场景设备');
+    zoneDock.style.cssText='display:none;align-items:center;gap:6px;padding:7px 9px;background:#102330;overflow-x:auto;overscroll-behavior-inline:contain;';
     (container.closest('.tw-stage')||container).after(zoneDock);
     function positionLabels(){
       positionEmergency();
@@ -2184,18 +2450,36 @@
         hallInfo.hidden=true;hallInfo.style.display='none';
         rackView.positionTags(cam,projectPoint);return;
       }
-      hallInfo.hidden=false;hallInfo.style.display='flex';
-      const h=model.plan.dims[openIndex],cutaway=mode==='cutaway',used=[];
+      const inspecting=Boolean(wrapper.closest('.tw-observing,.tw-following'));
+      hallInfo.hidden=inspecting;hallInfo.style.display=inspecting?'none':'flex';info();
+      const h=model.plan.dims[openIndex],cutaway=mode==='cutaway';
       const blocked=cutaway?[]:zoneObstacles(model,cam);
-      // The lower-right camera controls sit above the canvas and need an independent hit area.
-      if(!cutaway)blocked.push({left:cam.width-47,right:cam.width,top:cam.height-167,bottom:cam.height});
+      blocked.push({left:cam.width-52,right:cam.width,top:cam.height-174,bottom:cam.height});
+      // Prefer outside callouts. In a narrow or zoomed view reserve just the
+      // equipment and the legend so the selected room stays directly pickable.
+      let room=null;
+      if(cutaway){
+        blocked.push({left:0,right:hallInfo.offsetWidth+11,top:cam.height-hallInfo.offsetHeight-11,bottom:cam.height});
+        const cx=projectPoint(h.center,cam)[0];
+        const half=(Math.abs(cam.ca)*h.w+Math.abs(cam.sa)*h.d)*cam.scale*.5+8;
+        if(cx-half>128&&cx+half<cam.width-135){
+          room={left:cx-half,right:cx+half,top:0,bottom:cam.height};
+        }else{
+          for(const point of Object.values(h.points)){
+            const [x,y]=projectPoint(point,cam);
+            blocked.push({left:x-6,right:x+6,top:y-6,bottom:y+6});
+          }
+        }
+      }
+      const compact=cutaway&&cam.width<540;
+      const primary=compact?new Set(['rack',h.powerPaths.conversion,h.points.liquid?'liquid':'air']):null;
       let docked=false;
       for(const key of labelKeys){
         const lab=labels[key],unit=Boolean(equipmentTitles[key]),anchor=unit?h.points[key]:model.anchors[key];
         const baseKey=focusKey?.startsWith('rack:')?'rack':focusKey,focused=unit&&baseKey===key;
         const filtered=unit&&((channelMembers[circuit]&&!channelMembers[circuit].includes(key))||(!channelMembers[circuit]&&advanced.has(key)&&!focused));
         if(!anchor||unit!==cutaway||(unit&&cam.cut<.48)||(filtered&&!focused)||(focusKey&&!focused&&unit)){lab.style.display='none';continue;}
-        const p=projectPoint(focused?aim.slice(0,3):anchor,cam),active=focused||key===selected,short=cam.width<480;
+        const p=projectPoint(focused?aim.slice(0,3):anchor,cam),active=focused||key===selected;
         if((layoutView&&key==='it')||p[0]<6||p[0]>cam.width-6||p[1]<15||p[1]>cam.height-12){lab.style.display='none';continue;}
         const arch=project.config?.architecture;
         const ac=project.config?.architecture==='交流 UPS'||!project.config?.architecture;
@@ -2205,35 +2489,27 @@
           key==='rack'&&h.rackType?rackTypes[h.rackType][0]+' 机柜':
           unit?equipmentTitles[key]:key==='it'?'数据机房 ›':active?'查看设备 ›':zoneNames[key];
         if(lab.children[1].textContent!==name)lab.children[1].textContent=name;
-        const width=Math.max(47,name.length*8+17),dx=short?25:39;
-        const stem=lab.children[2];let pos=null;
-        if(unit){
-          let best=Infinity;
-          for(const [ox,oy] of [[0,-14],[-dx,-19],[dx,-19],[0,29],[-dx,29],[dx,29],[-dx*1.6,-35],[dx*1.6,-35],[0,-52]]){
-            const x=clamp(p[0]+ox,width/2+3,cam.width-width/2-3),y=clamp(p[1]+oy,21,cam.height-30);
-            const overlap=used.filter(a=>Math.abs(a.x-x)<(a.w+width)/2+4&&Math.abs(a.y-y)<21).length;
-            if(overlap<best){pos={x,y,w:width};best=overlap;}if(!overlap)break;
-          }
-          used.push(pos);
-        }else{
-          let size=labelSizes.get(lab);
-          if(!size||size.name!==name){
-            if(lab.parentNode!==wrapper)wrapper.append(lab);
-            lab.style.display='flex';
-            const w=lab.offsetWidth,h=lab.offsetHeight;
-            size={name,w:w||width,h:h||21};if(w&&h)labelSizes.set(lab,size);
-          }
-          pos=zonePlacement(p,size.w,size.h,cam,blocked);
-          if(pos)blocked.push({left:pos.box.left-3,right:pos.box.right+3,top:pos.box.top-3,bottom:pos.box.bottom+3});
+        const stem=lab.children[2];
+        let size=labelSizes.get(lab);
+        if(!size||size.name!==name||size.viewWidth!==cam.width){
+          if(lab.parentNode!==wrapper)wrapper.append(lab);
+          lab.style.display='flex';
+          const w=lab.offsetWidth,h=lab.offsetHeight;
+          size={name,w:w||Math.max(47,name.length*8+17),h:h||21,viewWidth:cam.width};
+          if(w&&h)labelSizes.set(lab,size);
         }
+        const inDock=compact&&circuit==='all'&&!primary.has(key);
+        const placeBelow=compact&&(key==='liquid'||key==='air');
+        const pos=inDock?null:zonePlacement(p,size.w,size.h,cam,room?[...blocked,room]:blocked,placeBelow);
         if(pos){
+          blocked.push({left:pos.box.left-3,right:pos.box.right+3,top:pos.box.top-3,bottom:pos.box.bottom+3});
           if(lab.parentNode!==wrapper)wrapper.append(lab);
           lab.style.position='absolute';lab.style.transform='translate(-50%,-100%)';
           lab.style.left=pos.x+'px';lab.style.top=pos.y+'px';
-          const bx=pos.box?clamp(p[0],pos.box.left,pos.box.right):pos.x,by=pos.box?clamp(p[1],pos.box.top,pos.box.bottom):pos.y;
+          const bx=clamp(p[0],pos.box.left,pos.box.right),by=clamp(p[1],pos.box.top,pos.box.bottom);
           const lx=p[0]-bx,ly=p[1]-by;
-          stem.style.display='block';stem.style.left=pos.box?100*(bx-pos.box.left)/pos.w+'%':'50%';
-          stem.style.top=pos.box?100*(by-pos.box.top)/pos.h+'%':'100%';
+          stem.style.display='block';stem.style.left=100*(bx-pos.box.left)/pos.w+'%';
+          stem.style.top=100*(by-pos.box.top)/pos.h+'%';
           stem.style.height=Math.hypot(lx,ly)+'px';stem.style.transform='rotate('+(-Math.atan2(lx,ly))+'rad)';
         }else{
           // A zoomed-in unit may occupy the entire viewport. Keep the same accessible button outside it.
@@ -2244,9 +2520,8 @@
         lab.style.borderColor=active?(labelColors[key]||'#97e3d1'):'rgba(170,206,210,.39)';
         lab.setAttribute('aria-label',key==='it'?'打开机房剖视':'查看'+name.replace(' ›',''));lab.setAttribute('aria-pressed',String(active));
       }
-      zoneDock.style.display=docked&&!focusKey&&!wrapper.closest('.tw-observing,.tw-following')?'flex':'none';
+      zoneDock.style.display=docked&&!focusKey&&!inspecting?'flex':'none';
       if(focusedZone&&document.activeElement===document.body&&focusedZone.offsetParent)focusedZone.focus({preventScroll:true});
-      info();
     }
     function rebuild(){
       const c=project.config||{};
@@ -2310,7 +2585,10 @@
       const scale=Math.min(width/190,height/Math.max(107,15+165*sp))*zoom;
       const waterFocus=followingWater||focusKey==='liquid'||focusKey?.startsWith('cooling-unit-');
       const channel=waterFocus?2:!focusKey?0:focusKey==='air'||focusKey==='fan'?3:focusKey==='network'?4:focusKey.startsWith('sub-')||focusKey.startsWith('rack')||emergencyKeys.includes(focusKey)?5:1;
-      cam={width,height,cx:width*.5-(fx*ca-fy*sa)*scale,cy:height*.535-((fx*sa+fy*ca)*sp-fz*cp)*scale,scale,ca,sa,sp,cp,cut,time:activeTime,load,highlight,cuts,aim,rig:rackView.rig,circuit:followingWater?circuitIds.liquid:gpuRoutes?circuitIds.all:circuitIds[circuit],observing:channel};
+      // Lower only the intervening hall envelopes. Their foundations and the
+      // surrounding yard stay visible when orbiting or switching the active hall.
+      const sectionHeight=24*(1-interval(.25,.92,cut)*interval(.03,.35,Math.abs(sa)));
+      cam={width,height,cx:width*.5-(fx*ca-fy*sa)*scale,cy:height*.535-((fx*sa+fy*ca)*sp-fz*cp)*scale,scale,ca,sa,sp,cp,cut,time:activeTime,load,highlight,cuts,aim,openIndex,sectionHeight,rig:rackView.rig,circuit:followingWater?circuitIds.liquid:gpuRoutes?circuitIds.all:circuitIds[circuit],observing:channel};
       const bgKey=[width,height,scale.toFixed(4),yaw.toFixed(4),pitch.toFixed(4),cam.cx.toFixed(2),cam.cy.toFixed(2)].join(',');
       if(bgKey!==groundKey){drawGround(ground,cam);groundKey=bgKey;}
       renderer.draw(cam,selected);

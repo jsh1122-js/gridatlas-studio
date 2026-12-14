@@ -2,7 +2,7 @@
   'use strict';
   function mount(host, {getRoom, moveCamera, captureCamera, restoreCamera, redraw, onChange, onGpuPick, onGpuTrace}) {
     let rig=null, geometry, trace=null, view='rack', step='rack', slot=null, open=true, extended=false;
-    let door=0, extension=0, closing=false, pendingSlot=null, tourAt=0, origin,journey=null,livePlan=null,liveModel=null,coolingStop=null;
+    let door=0, extension=0, closing=false, pendingSlot=null, focusAfterOpen=false, origin,journey=null,livePlan=null,liveModel=null,coolingStop=null;
     let gpuSelection=null;
     const tags=document.createElement('div');tags.className='rack-scene-tags';host.append(tags);
     const labelNodes=[];
@@ -12,7 +12,8 @@
     }
     function setActivity(){
       if(!rig)return;
-      rig.boardInspect=Boolean(journey&&(step==='server'||step==='gpu'));
+      rig.boardInspect=Boolean(open&&journey&&(step==='server'||step==='gpu'));
+      rig.boardServerId=journey&&open?journey.server.id:null;
       rig.selectedId=trace?.module.id||null;
       rig.dualGpuId=gpuSelection?.gpuId||null;
       rig.highlight=gpuSelection?journey.nodes.map(n=>n.id):rig.cooling?[]:journey?journey.nodes.map(n=>n.id):trace?.pathIds||[];
@@ -31,8 +32,21 @@
     function fit(action='rack'){
       if(!geometry)return;
       let pts=cabinetBounds(),angle=geometry.frontYaw+.25,pitch=.25;
-      if(gpuSelection&&geometry.boardBounds){
+      if((gpuSelection||action==='server'&&!rig.cooling)&&geometry.boardBounds){
         pts=geometry.boardBounds;pitch=.86;
+      }else if(action==='psu'&&trace){
+        // Frame both the exposed face and its installed socket in one camera move.
+        const seated=geometry.anchors[trace.module.id];
+        const tip=geometry.anchor(trace.module.id,extended?1:0);
+        const [depth,width,height]=geometry.size;
+        pts=[];
+        for(const x of [tip[0]-depth*.06,seated[0]+depth*(extended?.12:.25)]){
+          for(const side of [-1,1])for(const end of [-1,1]){
+            pts.push([x,seated[1]+side*width*.26,seated[2]+end*height*.10]);
+          }
+        }
+        angle=geometry.frontYaw+(trace.module.feed==='A'?.56:-.56);
+        pitch=.43;
       }else if(rig.cooling&&coolingStop){
         const target=geometry.anchors[coolingStop.nodeId];
         const radius=geometry.size[2]*({rack:.45,server:.20,gpu:.073}[step]||.45);
@@ -43,25 +57,26 @@
       }else if(action==='circuit'&&trace){
         pts.push(...anchorsFor([trace.rowdist,trace.pdu,trace.module,...trace.servers]));angle=geometry.frontYaw+.75;pitch=.84;
       }else if(trace&&action!=='rack'){
-        const parts={rowdist:[trace.rowdist],pdu:[trace.pdu],psu:[trace.module],bus:[trace.bus],servers:trace.servers,server:[journey?.server,journey?.gpu],gpu:[journey?.gpu]};
+        const parts={rowdist:[trace.rowdist],pdu:[trace.pdu],bus:[trace.bus],servers:trace.servers,server:[journey?.server,journey?.gpu],gpu:[journey?.gpu]};
         const nodes=parts[action]||[],targets=anchorsFor(nodes);
         if(targets.length){
-          const fractions={rowdist:.79,pdu:.43,psu:.32,bus:.41,servers:.36,server:.22,gpu:.091};
+          const fractions={rowdist:.79,pdu:.43,bus:.41,servers:.36,server:.22,gpu:.091};
           const r=geometry.size[2]*(fractions[action]||.52);
           pts=[];
           for(const a of targets)for(const dx of [-1,1])for(const dy of [-1,1])for(const dz of [-1,1])pts.push([a[0]+r*.55*dx,a[1]+r*.95*dy,a[2]+r*dz]);
         }
         pitch=action==='rowdist'?.64:action==='gpu'||action==='server'?.76:.22;
+        if(action==='pdu'&&trace.module.feed==='B')angle=geometry.frontYaw-.25;
       }
       moveCamera({pts,angle,pitch,kind:action});
     }
     function refreshTags(){
       tags.replaceChildren();labelNodes.length=0;if(!rig)return;
-      function tag(n,text,kind,act){
+      function tag(n,text,kind,act,contact){
         if(!n || !geometry.anchors[n.id])return;
         const b=document.createElement('button');b.type='button';b.className='rack-scene-pin';b.dataset.rackNode=n.id;b.dataset.rackKind=kind;
         b.textContent=text;b.onclick=e=>{e.stopPropagation();act();};
-        tags.append(b);labelNodes.push({b,id:n.id});
+        tags.append(b);labelNodes.push({b,id:n.id,kind,contact});
       }
       if(gpuSelection){
         const lead=journey.edgeIds.at(-1),plate=geometry.cooling?.branches[journey.gpu.id]?.plate;
@@ -83,6 +98,12 @@
         tag(trace.module,trace.module.label,'psu',()=>focusStep('psu'));
         const loads=trace.servers;
         if(loads.length)tag(loads[Math.floor((loads.length-1)/2)],loads.length===1?loads[0].label:loads.length+' 个计算托盘','servers',()=>focusStep('servers'));
+      }else if(open&&trace&&(step==='psu'||step==='pdu')){
+        tag(trace.module,trace.module.label+' · '+trace.module.feed+' 路','psu',toggleExtract);
+        const [top,tap]=geometry.edgePoints[trace.pdu.id+'>'+trace.module.id];
+        const contact=step==='pdu'?geometry.anchors[trace.pdu.id]:
+          [tap[0],tap[1],Math.min(top[2],tap[2]+geometry.size[2]*.13)];
+        tag(trace.pdu,trace.pdu.label,'pdu',()=>focusStep('pdu'),contact);
       }else if(open){
         const list=rig.topology.modules;
         const pins=trace?[trace.module]:list.length>1?[list[0],list.find(n=>n.feed!==list[0].feed)||list[1]]:list;
@@ -91,17 +112,29 @@
     }
     function positionTags(cam,project){
       const occupied=[];
-      for(const {b,id} of labelNodes){
-        const a=geometry?.anchor?.(id,rig.extraction)||geometry?.anchors[id];if(!a){b.hidden=true;continue;}
-        const point=project(a,cam);const width=Math.min(138,Math.max(60,b.textContent.length*10+17));
+      for(const pin of labelNodes){
+        if(!pin.width)pin.width=pin.b.offsetWidth;
+      }
+      for(const {b,id,kind,contact,width:measured} of labelNodes){
+        const a=contact||geometry?.anchor?.(id,rig.extraction)||geometry?.anchors[id];if(!a){b.hidden=true;continue;}
+        const point=project(a,cam);const width=measured||Math.min(138,Math.max(60,b.textContent.length*10+17));
         if(point[0]<4||point[0]>cam.width-4||point[1]<5||point[1]>cam.height-5){b.hidden=true;continue;}
         const toolbar=point[1]>cam.height-(cam.width<500?155:182)?(cam.width<500?44:53):5;
-        const x=Math.max(width*.5+4,Math.min(cam.width-width*.5-toolbar,point[0]));
-        const offsets=[-23,24,-51,51,-78];
+        // Place the two trace actions beside the board so they never cover the selected plate.
+        const side=kind==='gpu-power'?-1:kind==='gpu-cooling'?1:
+          kind==='psu'||contact?(point[0]<cam.width*.5?-1:1):0;
+        const shift=side*(width*.5+Math.min(cam.width*.11,110));
+        const x=Math.max(width*.5+4,Math.min(cam.width-width*.5-toolbar,point[0]+shift));
+        const offsets=contact?[-55,-28,28,55,-82]:kind==='gpu-power'?[33,55,-32,-60]:
+          kind==='psu'&&extended&&step==='psu'?[57,28,-28,-57]:[-28,28,-57,57,-82];
         const y=offsets.map(d=>point[1]+d).find(y=>y>13&&y<cam.height-20&&occupied.every(p=>Math.abs(p.x-x)>(width+p.w)*.5+3||Math.abs(y-p.y)>23));
         if(y===undefined){b.hidden=true;continue;}
-        b.hidden=false;b.style.left=x+'px';b.style.top=y+'px';b.style.setProperty('--stem',Math.hypot(point[0]-x,point[1]-y)+'px');
-        b.style.setProperty('--angle',-Math.atan2(point[0]-x,point[1]-y)+'rad');occupied.push({x,y,w:width});
+        const dx=point[0]-x,dy=point[1]-y,length=Math.hypot(dx,dy);
+        const edge=Math.min(width*.5/Math.abs(dx),11/Math.abs(dy));
+        b.hidden=false;b.style.left=x+'px';b.style.top=y+'px';
+        b.style.setProperty('--stem',length+'px');
+        b.style.setProperty('--stem-gap',length*edge+'px');
+        b.style.setProperty('--angle',-Math.atan2(dx,dy)+'rad');occupied.push({x,y,w:width});
       }
     }
     function layout(options={},fallback=true){
@@ -129,7 +162,7 @@
       if(!rig)origin=captureCamera();
       gpuSelection=null;
       rig=newRig(info);journey=null;livePlan=null;liveModel=null;coolingStop=null;
-      trace=null;slot=null;open=true;extended=false;closing=false;door=0;extension=0;pendingSlot=null;view='rack';step='rack';tourAt=0;
+      trace=null;slot=null;open=true;extended=false;closing=false;door=0;extension=0;pendingSlot=null;view='rack';step='rack';focusAfterOpen=false;
       setActivity();fit();refreshTags();notify();redraw();return true;
     }
     function planInfo(options){
@@ -202,7 +235,7 @@
       const same=rig?.rackIndex===found.plan.rackIndex&&rig.hallIndex===found.plan.hallIndex;
       gpuSelection=null;
       rig=found.plannedRig;livePlan=found.plan;liveModel=getRoom().model;journey=found.selected;
-      trace=null;slot=null;open=true;extended=false;closing=false;pendingSlot=null;tourAt=0;extension=0;
+      trace=null;slot=null;open=true;extended=false;closing=false;pendingSlot=null;focusAfterOpen=false;extension=0;
       if(!same)door=0;rig.door=door;view='rack';
       setCoolingStep(livePlan.stops[0]);return livePlan;
     }
@@ -211,7 +244,7 @@
       const next=livePlan.stops.find(stop=>stop.nodeId===s?.nodeId);
       if(!next)return false;
       gpuSelection=null;slot=null;trace=null;
-      open=true;coolingStop=next;step=next.key;view='rack';tourAt=0;setActivity();refreshTags();notify();redraw();return true;
+      open=true;coolingStop=next;step=next.key;view='rack';focusAfterOpen=false;setActivity();refreshTags();notify();redraw();return true;
     }
     function inspectCoolant(n){
       if(!rig?.cooling||!n)return false;
@@ -233,14 +266,14 @@
       gpuSelection=null;
       rig=found.plannedRig;journey=found.selected;coolingStop=null;slot=journey.module.slot;
       trace=GridRackCircuit.trace(rig.topology,slot);
-      open=true;extended=false;closing=false;pendingSlot=null;tourAt=0;extension=0;if(!same)door=0;
+      open=true;extended=false;closing=false;pendingSlot=null;focusAfterOpen=false;extension=0;if(!same)door=0;
       rig.door=door;view='rack';step='rack';
       setActivity();refreshTags();notify();redraw();return found.plan;
     }
     function setJourneyStep(key){
       if(rig?.cooling||!journey||!['rack','rowdist','pdu','psu','bus','server','gpu'].includes(key))return false;
-      gpuSelection=null;
-      step=key;view=key==='rowdist'?'circuit':'rack';tourAt=0;
+      gpuSelection=null;open=true;
+      step=key;view=key==='rowdist'?'circuit':'rack';focusAfterOpen=false;
       setActivity();refreshTags();notify();redraw();return true;
     }
     function inspectBoard(server,gpu,chip=false){
@@ -250,7 +283,7 @@
       if(!module)return false;
       const selected=GridRackCircuit.branch(rig.topology,{slot:module.slot,serverNumber:server.number,gpuNumber:gpu?.number??1});
       if(!selected)return false;
-      livePlan=null;liveModel=null;coolingStop=null;rig.cooling=false;slot=module.slot;trace=GridRackCircuit.trace(rig.topology,slot);journey=selected;rig.boardServerId=server.id;
+      livePlan=null;liveModel=null;coolingStop=null;rig.cooling=false;slot=module.slot;trace=GridRackCircuit.trace(rig.topology,slot);journey=selected;
       open=true;extended=false;pendingSlot=null;extension=0;rig.extraction=0;
       setJourneyStep('server');fit('server');return true;
     }
@@ -272,9 +305,9 @@
       // Retain the thermal inspection panel when a person enters from a running cooling tour.
       const thermal=rig.cooling?coolingPlanInfo(selected)?.plan:null;
       livePlan=thermal||null;liveModel=thermal?info.room.model:null;coolingStop=thermal?.stops.find(s=>s.key==='gpu')||null;
-      rig.cooling=Boolean(thermal);rig.boardServerId=target.id;rig.door=door;rig.extraction=0;
+      rig.cooling=Boolean(thermal);rig.door=door;rig.extraction=0;
       trace=GridRackCircuit.trace(t,part.slot);journey=branch;slot=part.slot;
-      open=true;closing=false;extended=false;extension=0;pendingSlot=null;tourAt=0;step='gpu';view='rack';
+      open=true;closing=false;extended=false;extension=0;pendingSlot=null;focusAfterOpen=false;step='gpu';view='rack';
       gpuSelection={...selected,hasCooling:false};
       setActivity();gpuSelection.hasCooling=Boolean(geometry.cooling?.branches[branch.gpu.id]);
       fit('gpu');refreshTags();notify();redraw();return gpuSelection;
@@ -300,60 +333,70 @@
       return {gpuId:gpuSelection.gpuId,power,cooling};
     }
     function applySlot(n){
-      gpuSelection=null;journey=null;livePlan=null;liveModel=null;coolingStop=null;rig.cooling=false;rig.boardServerId=null;slot=n;trace=GridRackCircuit.trace(rig.topology,n);step='psu';view='rack';open=true;extended=true;
-      setActivity();fit();refreshTags();notify();redraw();
+      gpuSelection=null;journey=null;livePlan=null;liveModel=null;coolingStop=null;rig.cooling=false;slot=n;trace=GridRackCircuit.trace(rig.topology,n);step='psu';view='rack';open=true;extended=true;
+      setActivity();
+      focusAfterOpen=door<.85;
+      if(!focusAfterOpen)fit('psu');
+      refreshTags();notify();redraw();
     }
     function selectSlot(n){
       n=Number(n);if(!rig||closing||!rig.topology.modules.some(m=>m.slot===n))return;
-      tourAt=0;
+      focusAfterOpen=false;
       if(n!==slot&&extension>.02){pendingSlot=n;extended=false;redraw();return;}
-      pendingSlot=null;applySlot(n);tourAt=performance.now()+1150;
+      pendingSlot=null;applySlot(n);
     }
     function focusStep(key){
       if(!rig||closing)return;
       if(key!=='rack'&&!trace){applySlot(rig.topology.modules[0].slot);}
       gpuSelection=null;pendingSlot=null;if(key!=='rowdist')open=true;
-      step=key;view=key==='rowdist'?'circuit':'rack';tourAt=0;
+      step=key;view=key==='rowdist'?'circuit':'rack';focusAfterOpen=false;
       setActivity();fit(key);refreshTags();notify();redraw();
     }
     function toggleView(){
       if(!rig||closing)return;if(!trace)applySlot(rig.topology.modules[0].slot);
-      gpuSelection=null;tourAt=0;view=view==='rack'?'circuit':'rack';step=view==='rack'?'psu':'circuit';
+      gpuSelection=null;focusAfterOpen=false;view=view==='rack'?'circuit':'rack';step=view==='rack'?'psu':'circuit';
       setActivity();fit(view);refreshTags();notify();redraw();
     }
     function toggleDoor(){
-      if(!rig||closing)return;open=!open;tourAt=0;pendingSlot=null;
+      if(!rig||closing)return;open=!open;focusAfterOpen=false;pendingSlot=null;
       if(!open){
         gpuSelection=null;extended=false;view='rack';step='rack';
-        if(rig.cooling){coolingStop=livePlan.stops.find(s=>s.key==='rack'&&s.medium===coolingStop?.medium);setActivity();}
-        else setActivity();
+        if(rig.cooling)coolingStop=livePlan.stops.find(s=>s.key==='rack'&&s.medium===coolingStop?.medium);
         fit();
       }
-      refreshTags();notify();redraw();
+      setActivity();refreshTags();notify();redraw();
     }
-    function toggleExtract(){if(!rig||closing)return;if(!trace){selectSlot(rig.topology.modules[0].slot);return;}tourAt=0;extended=!extended;if(extended)open=true;notify();redraw();}
+    function toggleExtract(){
+      if(!rig||closing)return;
+      if(!trace){selectSlot(rig.topology.modules[0].slot);return;}
+      if(!extended){selectSlot(trace.module.slot);return;}
+      focusAfterOpen=false;pendingSlot=null;extended=false;
+      if(step==='psu')fit('psu');
+      notify();redraw();
+    }
     function clear(restore=false){
       if(!rig)return;
-      gpuSelection=null;rig=null;geometry=null;trace=null;journey=null;livePlan=null;liveModel=null;coolingStop=null;slot=null;closing=false;tourAt=0;pendingSlot=null;
+      gpuSelection=null;rig=null;geometry=null;trace=null;journey=null;livePlan=null;liveModel=null;coolingStop=null;slot=null;closing=false;focusAfterOpen=false;pendingSlot=null;
       tags.replaceChildren();labelNodes.length=0;notify();
       if(restore&&origin)restoreCamera(origin);
       origin=null;redraw();
     }
     function leave(){
       if(!rig||closing)return;
-      tourAt=0;pendingSlot=null;closing=true;open=false;extended=false;
+      focusAfterOpen=false;pendingSlot=null;closing=true;open=false;extended=false;
+      if(rig.boardServerId)setActivity();
       refreshTags();redraw();
     }
-    function tick(dt,instant,now){
+    function tick(dt,instant){
       if(!rig)return false;
       const advance=(value,goal,time)=>instant?goal:value+Math.sign(goal-value)*Math.min(Math.abs(goal-value),dt/time);
       extension=advance(extension,extended&&door>.85?1:0,.48);
-      if(pendingSlot&&extension===0){const n=pendingSlot;pendingSlot=null;applySlot(n);tourAt=now+1150;}
+      if(pendingSlot&&extension===0){const n=pendingSlot;pendingSlot=null;applySlot(n);}
       door=advance(door,open||extension>.001?1:0,.58);
       rig.door=door*door*(3-2*door);rig.extraction=extension*extension*(3-2*extension);
       if(closing&&door===0&&extension===0){clear(true);return true;}
-      if(tourAt&&now>=tourAt&&extension===1){tourAt=0;view='circuit';step='circuit';setActivity();fit('circuit');refreshTags();notify();}
-      return Boolean(tourAt||pendingSlot||closing||door!==(open?1:0)||extension!==(extended?1:0));
+      if(focusAfterOpen&&door>=.85){focusAfterOpen=false;fit('psu');}
+      return Boolean(focusAfterOpen||pendingSlot||closing||door!==(open?1:0)||extension!==(extended?1:0));
     }
     function hit(object){
       if(!rig||closing||!object?.nodeId)return false;
@@ -399,7 +442,7 @@
     }
     return {enter,clear,leave,tick,hit,getJourneyPlan,prepareJourney,setJourneyStep,getCoolingJourneyPlan,prepareCoolingJourney,setCoolingStep,
       selectGpu,clearGpuSelection,getGpuSelection:()=>gpuSelection,getGpuPickPoints,selectSlot,toggleDoor,toggleExtract,toggleView,focusStep,positionTags,
-      get rig(){return rig;},cancelTour(){tourAt=0;}};
+      get rig(){return rig;},cancelTour(){focusAfterOpen=false;}};
   }
   window.GridRackView={mount};
 })();

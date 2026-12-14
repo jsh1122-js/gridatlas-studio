@@ -244,7 +244,7 @@
       if(planned){
         yard?.destroy();yard=null;yardBox.hidden=true;
         if(planContext){
-          if(!lesson)lesson=GridPlanLesson.mount(planHost,{onEdit:options.onEditPlan,onSave:options.onSavePlan});
+          if(!lesson)lesson=GridPlanLesson.mount(planHost,{onEdit:options.onEditPlan,onSave:options.onSavePlan,onCampus:options.onCampus});
           lesson.update(planContext);
         }
         return;

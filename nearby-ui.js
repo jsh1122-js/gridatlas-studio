@@ -21,7 +21,7 @@
     if(!rows.length)return;
     const table=document.createElement('table');
     const head=table.createTHead().insertRow();
-    ['顺序','变电站','已知电压','直线距离','设施位置'].forEach(label=>head.append(textElement('th',label)));
+    ['顺序','变电站','已知电压','直线距离','位置与接入'].forEach(label=>head.append(textElement('th',label)));
     const body=table.createTBody();
     for(const [index,r] of rows.slice(0,shown).entries()) {
       const tr=body.insertRow();
@@ -37,7 +37,13 @@
       const focus=textElement('button','图上查看');
       focus.type='button';focus.className='station-focus';
       focus.onclick=()=>window.GridStationView.open(point,r);
-      location.append(focus);
+      const plan=textElement('button','规划接入');
+      plan.type='button';plan.className='station-focus station-plan';
+      plan.dataset.candidate=r.id;
+      plan.onclick=()=>results.dispatchEvent(new CustomEvent('gridatlas:plan',{
+        detail:{...r,sourceLabel:response.source,asOf:response.asOf}
+      }));
+      location.append(plan,focus);
       const a=textElement('a','OSM');
       a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';
       a.setAttribute('aria-label','查看第 '+(index+1)+' 座变电站的地图与原始记录');

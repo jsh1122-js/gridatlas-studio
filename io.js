@@ -148,7 +148,7 @@
     const l = data.location;
     const coord = (v, pos, neg) => `${Math.abs(v).toFixed(5)}°${v < 0 ? neg : pos}`;
     const metrics = [
-      ['设施峰值功率', number(m.facility), 'MW'],
+      ['设施设计功率', number(m.facility), 'MW'],
       ['规划机柜数', number(m.racks, 0), '柜'],
       ['年设施用电量', number(m.energy), 'GWh'],
       ['年电费', number(m.cost, 4), '亿元']
@@ -164,6 +164,19 @@
       parameters.push(['自建变电站',number(s.highKV)+' / '+number(s.lowKV)+' kV','主变配置',s.units+' × '+number(s.unitMVA)+' MVA']);
       for(const row of plan.links){
         parameters.push(['拟接入上级站',row.name||row.id,'拟接入回数 / 直线距离',row.circuits+' 回 / '+number(row.distanceKm)+' km']);
+      }
+      if(plan.links.length){
+        const check=window.GridConnection.evaluate(data);
+        const settings={...window.GridPlanEngine.defaults({loadMW:c.it}),...data.gridConnection.assumptions};
+        const mw=value=>number(value,3)+' MW';
+        const ab=key=>mw(check.paths.A[key])+' / '+mw(check.paths.B[key]);
+        parameters.push(
+          ['校核 IT 负荷',mw(check.loadMW),'对应外电需求',mw(check.requiredFacilityMW)],
+          ['每回可用功率假设',mw(settings.circuitMW),'主变功率因数假设',number(settings.powerFactor,4)],
+          ['A/B 末端 IT 容量',ab('terminalMW'),'A/B 路可带 IT',ab('capacityMW')],
+          ['单回或单台退出最低可带 IT',mw(check.worstOutage.capacityMW),'单站退出最低可带 IT',mw(check.worstSourceLoss.capacityMW)],
+          ['正常供电 IT 缺口',mw(check.shortfallMW),'规划 2N 判断',check.verdict.title]
+        );
       }
     }
     try {
@@ -185,7 +198,8 @@
       <table><tbody>${parameters.map(([a, b, c, d]) => `<tr><th>${a}</th><td>${escape(b)}</td><th>${c}</th><td>${escape(d)}</td></tr>`).join('')}</tbody></table>
       <h2>计算口径</h2>
       <dl>
-        <dt>设施峰值</dt><dd>设计 IT 功率 × PUE。规划机柜数按设计 IT 功率（kW）÷ 单柜功率向上取整。</dd>
+        <dt>设施设计</dt><dd>设计 IT 功率 × 设计 PUE。规划机柜数按设计 IT 功率（kW）÷ 单柜功率向上取整。</dd>
+        ${data.gridConnection?.links.length?'<dt>接入校核</dt><dd>每路可带 IT 取进线有功与主变有功分别除以设计 PUE 后的数值及末端 IT 容量三者的最小值。按负荷可转供估算，独立性和实际接入条件待核。</dd>':''}
         <dt>年度用电</dt><dd>设计 IT 功率 × IT 平均负载率 × PUE × 8,760 小时。全年平均设施负荷为 ${number(m.average)} MW。</dd>
         <dt>年度电费</dt><dd>年设施用电量（kWh）× 综合到户电价。模型采用全年固定的 PUE 和电价。</dd>
         <dt>绿电目标</dt><dd>按年设施用电量 × 绿电目标占比折算，年度目标绿电量为 ${number(m.greenEnergy)} GWh。</dd>
@@ -212,6 +226,7 @@
       .ga-r-metrics strong {display:block;font-size:16pt;line-height:1.45;color:#203e8d;letter-spacing:-.2pt;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
       .ga-r-metrics small {font-weight:500;font-size:8pt;letter-spacing:0;white-space:nowrap}
       .ga-print-report table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
+      .ga-print-report tr {break-inside:avoid}
       .ga-print-report th,.ga-print-report td {width:25%;padding:2mm;text-align:left;border-bottom:.5pt solid #d3dae4;background:white;color:#172942;overflow-wrap:anywhere}
       .ga-print-report th {background:#f3f5f8;font-weight:500;color:#536177}
       .ga-print-report dl {display:grid;grid-template-columns:20mm 1fr;gap:1.8mm 3mm;margin:0}

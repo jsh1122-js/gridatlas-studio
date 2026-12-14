@@ -4,6 +4,16 @@
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
   const paths = {
+    share:'M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8 11l8-5 M8 13l8 5',
+    play:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8l6 4-6 4z',
+    pylon:'M6 22l5-20h2l5 20 M5 7h14 M2 12h20 M7 17h10 M9 12l8 5 M15 12l-8 5 M5 7v2 M19 7v2 M2 12v2 M22 12v2',
+    chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',
+    station:'M2 21h20 M4 21V9h16v12 M8 9V3 M16 9V3 M6 5h4 M14 5h4 M13 11l-3 4h4l-3 4',
+    transformer:'M15 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M21 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M12 2v4 M12 18v4',
+    panel:'M4 3h16v18H4z M12 3v18 M7 7h2 M15 7h2 M9 12v3 M15 12v3',
+    plug:'M7 3v5 M17 3v5 M5 8h14v4a7 7 0 0 1-14 0z M12 19v3',
+    battery:'M2 6h18v12H2z M22 10v4 M5 12h4 M7 10v4 M13 12h4',
+    outlet:'M3 6h18v12H3z M8 10v3 M12 10v3 M16 10v3',
     drop:'M12 2c-2 4-7 9-7 13a7 7 0 0 0 14 0c0-4-5-9-7-13z M9 16c0 2 1 3 3 3',
     fan:'M12 10c-6-10 5-11 4-5l-2 6 M14 12c10-5 11 6 4 5l-5-3 M11 14c4 10-7 10-5 4l4-5 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     expand:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
@@ -108,7 +118,7 @@
     notice.timer=setTimeout(()=>el.hidden=true,2600);
   }
   const metrics = [
-    ['facility','设施峰值功率','MW','设计 IT 功率 × PUE','bolt','#3865dd','#eaf0ff'],
+    ['facility','设施设计功率','MW','设计 IT 功率 × 设计 PUE','bolt','#3865dd','#eaf0ff'],
     ['racks','规划机柜数','柜','按单柜设计功率向上取整','server','#7956bd','#f1ebfc'],
     ['energy','年设施用电量','GWh','按年平均负载与 8,760 小时折算','energy','#168775','#e5f5f1'],
     ['cost','预计年电费','亿元','年设施用电量 × 到户平均电价','cost','#ac731f','#fcf2df']
@@ -239,7 +249,11 @@
     document.documentElement.classList.remove('inspecting-room');
     $('#eq-return span').textContent='返回园区';$('#eq-room-context').hidden=true;
   }
-  function route() {
+  $('#nearby-table').addEventListener('gridatlas:plan',event=>{
+    history.pushState(null,'','#twin/grid');
+    route({candidate:event.detail});
+  });
+  function route({candidate}={}) {
     const allowed=['twin','equipment','overview','world','design','aidc','industry','energy','library'];
     const hash=location.hash.slice(1);
     const direct=/^equipment\/([a-z0-9:-]+(?:\/[a-zA-Z0-9_-]+)?)$/.exec(hash);
@@ -247,13 +261,14 @@
     const intoCabinets=/^twin\/cabinets(?:\/([a-z0-9-]+))?$/.exec(hash);
     const editConnections=hash==='twin/grid/connections',intoGrid=hash==='twin/grid'||editConnections;
     const planLesson=hash==='twin/substation/plan',intoSchool=hash==='twin/substation'||planLesson;
-    const intoRack=hash==='twin/rack';
+    const intoRack=hash==='twin/rack',intoRoom=hash==='twin/room';
     const intoTour=hash==='twin/tour';
     const intoCooling=/^twin\/cooling-tour(?:\/([1-9]\d*))?$/.exec(hash);
     const intoGpu=/^twin\/gpu-trace(?:\/(H\d+-R\d+-[ST]\d+-G\d+))?(?:\?([^#]*))?$/.exec(hash);
     const intoLayout=hash==='twin/layout';
     const intoDevice=/^twin\/device\/([a-z0-9-]+)$/.exec(hash);
-    let id=intoAidcLayout||intoAidcList?'aidc':direct?'equipment':intoRack||intoGrid||intoSchool||intoTour||intoCooling||intoGpu||intoLayout||intoCabinets||intoDevice?'twin':hash;if(!allowed.includes(id))id='twin';
+    const twinRoute=intoRoom||intoRack||intoGrid||intoSchool||intoTour||intoCooling||intoGpu||intoLayout||intoCabinets||intoDevice;
+    let id=intoAidcLayout||intoAidcList?'aidc':direct?'equipment':twinRoute?'twin':hash;if(!allowed.includes(id))id='twin';
     const wasInspecting=inspection.open, target=history.state?.gridatlasInspect;
     const fromRoom=id==='equipment' && typeof target==='string' && twin && (activeRoute==='twin'||wasInspecting);
     const sequence=++inspectSequence;
@@ -264,8 +279,12 @@
     activeRoute=id;
     for(const page of all('.page'))page.hidden=page.id!==id && !(fromRoom && page.id==='twin');
     for(const a of all('[data-route]')){if(a.dataset.route===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+    const nav=$('.top-nav'),activeLink=nav.querySelector('[aria-current=page]');
+    if(activeLink&&nav.scrollWidth>nav.clientWidth){
+      nav.scrollLeft+=activeLink.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-activeLink.offsetWidth)/2;
+    }
     if(id==='twin'){
-      if(!twin)twin=GridTwin.mount({onGridPlan:plan=>{current().gridConnection=GridConnection.clean(plan);changed();},onSetLocation:setLocation,onPlan:plan=>{
+      if(!twin)twin=GridTwin.mount({icons,onGridPlan:plan=>{current().gridConnection=GridConnection.clean(plan);changed();},onSetLocation:setLocation,onPlan:plan=>{
         const p=current();
         if(p.rackMix && (p.config.it!==plan.config.it || p.config.density!==plan.config.density))delete p.rackMix;
         p.config=plan.config;p.rackStudy=plan.rackStudy;p.spacePlan=plan.spacePlan;changed();
@@ -277,9 +296,10 @@
         current().config.load=value;changed();
       }});
       if(!wasInspecting||entryRevision!==current().updatedAt)twin.update(current());
-      if(!wasInspecting&&intoGrid)twin.openGrid();
+      if(!wasInspecting&&intoGrid)twin.openGrid(candidate);
       if(!wasInspecting&&intoSchool)twin.openSchool(planLesson);
       if(!wasInspecting&&intoRack)twin.openRack();
+      if(!wasInspecting&&intoRoom)twin.openMode('cutaway');
       if(!wasInspecting&&intoDevice)twin.observe(intoDevice[1]);
       if(!wasInspecting&&intoTour)twin.startPowerTour();
       if(!wasInspecting&&intoCooling)twin.startCoolingTour(intoCooling[1]?Number(intoCooling[1]):null);
@@ -294,7 +314,7 @@
       }
       if(!wasInspecting&&intoLayout)twin.openLayout();
       if(!wasInspecting&&intoCabinets)twin.openCabinets(intoCabinets[1]);
-      else if(!wasInspecting&&(!hash||hash==='twin'))twin.leaveStudyView();
+      else if(!wasInspecting&&(!hash||hash==='twin'))twin.openMode('campus');
       if(wasInspecting){
         twin.resumeFromInspection();
         if(entryFocus?.isConnected)entryFocus.focus({preventScroll:true});
@@ -310,7 +330,7 @@
       if(!map && window.GridMap)map=GridMap.mount($('#geo-map'),{...current().location,onPick:(lat,lon)=>setLocation(lat,lon)});
       map?.resize?.();
     } else if(id==='design') {
-      if(!design)design=GridDesign.mount($('#design'),{getConfig:()=>current().config,getLocation:()=>current().location,onChange:cfg=>{current().config=cfg;changed();}});
+      if(!design)design=GridDesign.mount($('#design'),{getConfig:()=>current().config,getLocation:()=>current().location,getProject:current,onChange:cfg=>{current().config=cfg;changed();}});
       design.render();
     } else if(id==='library')renderLibrary();
     else if(id==='world')mountWorld();
@@ -321,7 +341,7 @@
       else if(id==='energy')energyContext();
     }
     document.title=({twin:'算电数字孪生',equipment:'设备剖解',overview:'算电选址工作台',world:'全球基础设施地图',design:'方案设计',aidc:'AIDC 数据台',industry:'电力行业数据库',energy:'电价与政策资料',library:'方案库'})[id]+' · 算电图研';
-    if((intoGrid||intoSchool||intoRack||intoDevice||intoTour||intoCooling||intoGpu||intoLayout||intoCabinets)&&!wasInspecting)requestAnimationFrame(()=>document.querySelector(editConnections?'#tw-grid-connection':'.tw-visual').scrollIntoView({block:'start'}));
+    if(twinRoute&&!wasInspecting)requestAnimationFrame(()=>document.querySelector(editConnections?'#tw-grid-connection':'.tw-visual').scrollIntoView({block:'start'}));
     else if(!fromRoom && !(wasInspecting && id==='twin'))scrollTo(0,0);
   }
   function goto(id) {if(location.hash==='#'+id)route();else location.hash=id;}
@@ -391,7 +411,16 @@
     showDialog('导出当前方案','<p class="dialog-note">'+esc(current().name)+'</p><button type="button" class="option-row" data-action="json"><i data-i="export"></i><span><b>下载方案文件</b><small>JSON 格式，可在方案库中重新导入</small></span></button><button type="button" class="option-row" data-action="print"><i data-i="print"></i><span><b>打印测算报告</b><small>包含场址、配置、指标和计算假设，可存为 PDF</small></span></button>');
   }
   function help(source=false) {
-    const body=source?'<p>全球地图按视野加载 OpenInfraMap 的公开基础设施数据。区域电网保留伊金霍洛旗附近的 OpenStreetMap 快照与地形采样。园区与机房根据方案参数生成，设备与运行负荷为设计示意和测算值，数据署名和覆盖范围见地图。</p><p>AIDC 数据台列出 NewdPower 公开的设计数据和来源。原站设备价格与性能口径以各记录说明为准。</p><p>快速测算采用固定 PUE、平均负载率及全年 8,760 小时。绿电比例为方案目标；可供容量、接入条件与结算电价需项目资料确认。</p><p><a href="https://openinframap.org/about" target="_blank" rel="noopener">OpenInfraMap 数据说明</a>　<a href="https://newdpower.cloud/aidc-design.html" target="_blank" rel="noopener">NewdPower 设计原页</a></p>':'<p><b>三维场景</b>　在数字孪生页拖动旋转园区，点选建筑查看方案参数。切换机房剖视可看机柜排布，切换区域电网可查看周边变电站。右侧负载率会写入当前方案。</p><p><b>选场址</b>　点击选址测算地图，或在全球地图里找到目标位置并应用到当前方案。「附近变电站」会按球面直线距离排序，可切换搜索半径并查看原始设施。</p><p><b>配方案</b>　在方案设计中修改规模、供电、制冷和电价。AIDC 数据台提供设备、场景和详细资料。</p><p><b>带走结果</b>　方案自动保存在本浏览器。通过选址测算页导出可移交的 JSON 或可打印的测算报告。</p>';
+    const body=source?`
+      <p><b>站点与距离</b>　全球地图按视野加载 OpenInfraMap 公开数据。附近变电站按场址到站点代表点的球面直线距离排序。线路走廊、可用间隔和可接容量需另行核实。</p>
+      <p><b>功率与能耗</b>　设计外电需求按 IT 设计功率乘设计 PUE 估算。年用电量另计 IT 年均负载率和 8,760 小时。固定 PUE 是规划假设，峰值需求需按项目工况复核。</p>
+      <p><b>供电校核</b>　每路将进线和主变的可用功率分别除以 PUE，再与末端 IT 容量取最小值。两路各能带满负荷后，还要核实上游、母线及切换条件。园区采用代表性设备和支路，停运只在教学中模拟。</p>
+      <p><a href="https://openinframap.org/about" target="_blank" rel="noopener">地图数据</a> · <a href="https://newdpower.cloud/aidc-design.html" target="_blank" rel="noopener">AIDC 设计资料</a> · <a href="https://www.energy.gov/sites/default/files/2024-07/best-practice-guide-data-center-design_0.pdf#page=38" target="_blank" rel="noopener">PUE 定义</a> · <a href="https://uptimeinstitute.com/resources/asset/tier-standard-topology" target="_blank" rel="noopener">供配路径</a> · <a href="https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/data-center-design" target="_blank" rel="noopener">液冷回路</a></p>`:`
+      <p><b>选场址</b>　在「选址测算」点击地图，在附近变电站列表点「规划接入」。选择公网站，设置拟接回数和园区自建站规格。</p>
+      <p><b>试停一回</b>　打开「接入与停运校核」，选一回进线或一台主变模拟停运。对照剩余 IT 容量和缺口，再从在供的主变进入园区。</p>
+      <p><b>看设备如何连接</b>　在三维画面下方切换供电、液冷、风冷和网络。点设备查看上下游，点「GPU 溯源」反查供电和散热。自动讲解只有字幕，途中可点设备暂停。</p>
+      <p><b>改方案</b>　在「方案设计」调整规模、供电和制冷。首页的年均负载率影响电量与电费，接入需求仍按设计规模估算。</p>
+      <p><b>分享与导出</b>　分享网址可打开对应页面。方案保存在本浏览器，需传递具体参数时，请从选址测算导出方案 JSON 或打印测算报告。</p>`;
     showDialog(source?'数据来源与测算口径':'使用说明','<div class="help-text">'+body+'</div>');
   }
   const actions={close:closeDialog,help:()=>help(),sources:()=>help(true),new:()=>projectDialog(true),rename:()=>projectDialog(false),coordinates:coordinateDialog,design:()=>goto('design'),export:exportDialog,import:()=>$('#import-file').click(),json:()=>{GridIO.downloadJSON(current());closeDialog();},print:async()=>{closeDialog();await GridIO.printReport(current());}};

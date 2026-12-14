@@ -49,6 +49,8 @@
   }
 
   function validFault(sources, units, fault) {
+    if (fault?.kind === 'source' && sources.some(row => row.id === fault.sourceId)) return {kind:'source',sourceId:fault.sourceId};
+    if (fault?.kind === 'room' && lanes.includes(fault.lane)) return {kind:'room',lane:fault.lane};
     if (!fault || !Number.isSafeInteger(fault.index) || fault.index < 1) return null;
     if (fault.kind === 'transformer' && fault.index <= units) return {kind:'transformer', index:fault.index};
     if (fault.kind === 'circuit' && sources.some(row => row.id === fault.sourceId && fault.index <= row.circuits)) {
@@ -58,6 +60,15 @@
     return null;
   }
 
+  // Line and transformer ratings are at facility level. Terminal ratings and
+  // the protected load are IT power. Apply the design PUE only once.
+  function limits(circuits, transformers, terminalMW, settings) {
+    const lineMW = circuits * settings.circuitMW;
+    const transformerMW = transformers * settings.unitMW;
+    const stages = {line:lineMW / settings.pue, transformer:transformerMW / settings.pue, terminal:terminalMW};
+    return {lineMW, transformerMW, terminalMW, stages, capacityMW:Math.min(stages.line, stages.transformer, stages.terminal)};
+  }
+
   function laneCapacity(lane, sources, station, settings, fault) {
     let circuits = 0, liveCircuits = 0, firstCircuit = null;
     for (const source of sources) {
@@ -65,7 +76,8 @@
       if (!total) continue;
       const first = lane === 'A' ? 1 : source.aCircuits + 1;
       const lost = fault?.kind === 'circuit' && fault.sourceId === source.id && circuitPath(source, fault.index) === lane;
-      const available = total - Number(lost);
+      const stationOff = fault?.kind === 'source' && fault.sourceId === source.id;
+      const available = stationOff ? 0 : total - Number(lost);
       circuits += total;
       liveCircuits += available;
       if (!firstCircuit && available > 0) {
@@ -79,16 +91,49 @@
     const firstUnit = lane === 'A' ? 1 : 2;
     const firstTransformer = liveTransformers > 0 ?
       {kind:'transformer',index:lostUnit && fault.index === firstUnit ? firstUnit+2 : firstUnit} : null;
-    const unitMW = station.unitMVA * settings.powerFactor;
-    const lineMW = liveCircuits * settings.circuitMW;
-    const transformerMW = liveTransformers * unitMW;
-    const terminalMW = lane === 'A' ? settings.terminalA : settings.terminalB;
+    const terminalMW = settings['terminal'+lane];
+    const roomOff = fault?.kind === 'room' && fault.lane === lane;
+    const live = limits(liveCircuits, liveTransformers, roomOff ? 0 : terminalMW, settings);
+    const bottlenecks = Object.keys(live.stages).filter(key => live.stages[key] <= live.capacityMW * (1 + 8 * Number.EPSILON));
     return {
-      circuits, liveCircuits, transformers, liveTransformers, firstCircuit, firstTransformer, lineMW, transformerMW, terminalMW,
-      capacityMW:Math.min(lineMW, transformerMW, terminalMW),
-      normalMW:Math.min(circuits * settings.circuitMW, transformers * unitMW, terminalMW),
+      circuits, liveCircuits, transformers, liveTransformers, firstCircuit, firstTransformer, ...live, bottlenecks,
+      normalMW:limits(circuits, transformers, terminalMW, settings).capacityMW,
       servedMW:0
     };
+  }
+
+  const covers = (capacity, load) => capacity >= load - 8 * Number.EPSILON * load;
+  const deficit = (capacity, load) => covers(capacity, load) ? 0 : load - capacity;
+
+  function contingencies(sources, paths, settings) {
+    // Equal line and transformer ratings make all units of each type in a
+    // lane interchangeable. Test one representative, even for large plans.
+    let worstOutage = null, worstSourceLoss = null;
+    const afterLoss = (lane, lostLines, lostUnits) => {
+      const p = paths[lane];
+      return limits(p.circuits - lostLines, p.transformers - lostUnits, settings['terminal'+lane], settings).capacityMW;
+    };
+    function worse(previous, fault, capacityMW) {
+      if (previous && previous.capacityMW <= capacityMW) return previous;
+      return {fault, capacityMW, shortfallMW:deficit(capacityMW, settings.loadMW)};
+    }
+    for (const lane of lanes) {
+      const other = paths[lane === 'A' ? 'B' : 'A'].normalMW;
+      const source = sources.find(s => lane === 'A' ? s.aCircuits : s.bCircuits);
+      if (source) {
+        const line = {kind:'circuit', sourceId:source.id, index:lane === 'A' ? 1 : source.aCircuits + 1};
+        worstOutage = worse(worstOutage, line, other + afterLoss(lane, 1, 0));
+      }
+      if (paths[lane].transformers) {
+        const unit = {kind:'transformer', index:lane === 'A' ? 1 : 2};
+        worstOutage = worse(worstOutage, unit, other + afterLoss(lane, 0, 1));
+      }
+    }
+    for (const source of sources) {
+      const capacityMW = afterLoss('A', source.aCircuits, 0) + afterLoss('B', source.bCircuits, 0);
+      worstSourceLoss = worse(worstSourceLoss, {kind:'source',sourceId:source.id}, capacityMW);
+    }
+    return {worstOutage, worstSourceLoss};
   }
 
   function planningVerdict(sources, normalCapacityOK, assumeIndependent) {
@@ -107,6 +152,10 @@
     }
     const spec = context.station || {};
     const station = {units:count(spec.units), unitMVA:positive(spec.unitMVA) ? spec.unitMVA : 0, highKV:spec.highKV, lowKV:spec.lowKV};
+    const pue = context.pue ?? 1;
+    if (!Number.isFinite(pue) || pue < 1) throw new RangeError('设计 PUE 须大于或等于 1。');
+    settings.pue = pue;
+    settings.unitMW = station.unitMVA * settings.powerFactor;
     const sources = assignSources(context.links || []);
     const fault = validFault(sources, station.units, proposedFault);
     const paths = Object.fromEntries(lanes.map(lane => [lane, laneCapacity(lane, sources, station, settings, fault)]));
@@ -115,12 +164,12 @@
     // The load is dual-fed, freely transferable and divisible within the teaching boundary.
     paths.A.servedMW = capacityMW > 0 ? servedMW * (paths.A.capacityMW / capacityMW) : 0;
     paths.B.servedMW = servedMW - paths.A.servedMW;
-    const coversN = value => value >= loadMW - 8 * Number.EPSILON * loadMW;
-    const shortfallMW = coversN(servedMW) ? 0 : loadMW - servedMW;
-    const normalCapacityOK = lanes.every(lane => coversN(paths[lane].normalMW));
+    const shortfallMW = deficit(capacityMW, loadMW);
+    const normalCapacityOK = lanes.every(lane => covers(paths[lane].normalMW, loadMW));
     return {
       siteLabel:context.siteLabel || '', sources, station, paths, loadMW, capacityMW, servedMW, shortfallMW, fault,
-      currentHasNOnBoth:lanes.every(lane => coversN(paths[lane].capacityMW)),
+      pue, requiredFacilityMW:loadMW * pue, ...contingencies(sources, paths, settings),
+      currentHasNOnBoth:lanes.every(lane => covers(paths[lane].capacityMW, loadMW)),
       verdict:planningVerdict(sources, normalCapacityOK, settings.assumeIndependent === true)
     };
   }

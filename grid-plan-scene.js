@@ -50,13 +50,20 @@
       if(on)runs.push({path,color});
       return path;
     }
-    function pad(x,z,w,d){box(x,-.25,z,w,.23,d,'#415a63',null,true);}
+    function pad(x,z,w,d){
+      const large=w>=10;
+      box(x,-.25,z,w,.23,d,w>50?'#1d3546':large?'#2d4859':'#435e6c',null,true);
+      if(!large){
+        const a=w*.48,b=d*.48;
+        face([[x-a,0,z-b],[x+a,0,z-b],[x+a+.38,0,z+b+.2],[x-a+.38,0,z+b+.2]],'rgba(5,17,29,.46)',null,true);
+      }
+    }
     function post(x,z,top,d,mark){
       box(x,0,z,.75,.18,.75,'#77929a',d);edge([x,.18,z],[x,top,z],mark,.19,d);
     }
     function porcelain(x,y,z,h,d){
       cylinder(x,y,z,.13,h,'#6a9692',d);
-      for(let i=0;i<4;i++)cylinder(x,y+h*(.18+i*.2),z,.22,.105,'#a2c9bd',d);
+      for(let i=0;i<4;i++)cylinder(x,y+h*(.18+i*.2),z,.21,.065,'#b6d8d0',d);
     }
     const rep={};
     for(const lane of lanes){
@@ -70,8 +77,8 @@
     const sourceZ=new Map(),sourceOrder=[...seen].sort((a,b)=>Number(a[1].has('B'))-Number(b[1].has('B')));
     sourceOrder.forEach(([id],i)=>sourceZ.set(id,sourceOrder.length===1?0:(i/(sourceOrder.length-1)-.5)*12));
     pad(1,0,51,22);pad(.3,0,15,17);pad(18,0,13.5,16);
-    for(let x=-24;x<=26;x+=2)edge([x,.025,-10.8],[x,.025,10.8],'#395960',.025);
-    for(let z=-10;z<=10;z+=2)edge([-24.4,.025,z],[26.4,.025,z],'#395960',.025);
+    for(let x=-24;x<=26;x+=2)edge([x,.025,-10.8],[x,.025,10.8],'#344e5e',.025);
+    for(let z=-10;z<=10;z+=2)edge([-24.4,.025,z],[26.4,.025,z],'#344e5e',.025);
     // Individual source portals only indicate a planned connection endpoint.
     for(const [id,z] of sourceZ){
       const related=[...seen.get(id)],single=related[0];
@@ -84,7 +91,8 @@
       for(const x of [-21.2,-20.8])edge([x,4.15,z-1.44],[x,4.15,z+1.44],steel,.15,d);
       for(const offset of [-.67,.67])porcelain(-20.8,3.23,z+offset,.82,d);
       const names=groups.get(id)?.name||'规划源端';
-      pins.push({p:[-21.1,4.65,z],text:names,short:related.join('/')+' 源端',d,score:4,on:true});
+      const offline=model.fault?.kind==='source'&&model.fault.sourceId===id;
+      pins.push({p:[-21.1,4.65,z],text:names,short:related.join('/')+' 源端',d,score:4,on:!offline});
     }
     function transformer(x,z,d,on){
       const base=on?'#789591':'#697682',metal=on?'#9ab8b1':'#7b8590';
@@ -92,19 +100,61 @@
       box(x,.31,z,2.55,1.73,1.75,base,d);box(x,2.03,z,2.65,.14,1.86,metal,d);
       for(const side of [-1,1])for(let i=0;i<8;i++)
         box(x-1.05+i*.3,.65,z+side*.99,.12,1.16,.34,metal,d);
-      for(const dx of [-.8,.8])for(const dz of [-.35,.35])porcelain(x+dx,2.17,z+dz,.63,d);
+      for(const dx of [-.8,.8])for(const dz of [-.57,0,.57]){
+        const top=dx<0?3.12:2.8;
+        porcelain(x+dx,2.17,z+dz,top-2.17,d);
+        cylinder(x+dx,top,z+dz,.11,.11,'#af997a',d);
+      }
       box(x,2.17,z,.45,.31,1.15,base,d);
-      return [[x-.8,2.80,z-.35],[x+.8,2.8,z-.35]];
+      box(x+1.42,.54,z,.34,1.2,.94,metal,d);
+      box(x+1.6,1.27,z,.015,.25,.54,'#1d3740',d);
+      for(const side of [-1,1]){
+        edge([x-1.19,1.84,z+side*1.15],[x+1.19,1.84,z+side*1.15],metal,.08,d);
+        edge([x-1.19,.63,z+side*1.15],[x+1.19,.63,z+side*1.15],metal,.08,d);
+      }
+      return [[x-.8,3.2,z-.57],[x+.8,2.89,z-.57]];
     }
     function switchgear(x,z,d){
       pad(x,z,1.8,1.7);box(x,.08,z,1.45,2.25,1.28,'#8c9da5',d);
-      box(x,1.52,z+.655,.76,.38,.05,'#26424c',d);
-      box(x+.42,.62,z+.655,.07,.32,.06,'#c2cdd0',d);
+      for(const side of [-1,1]){
+        const face=z+side*.66;
+        box(x,.17,face,1.27,2.08,.04,'#708791',d);
+        box(x,1.52,face+side*.04,.76,.38,.05,'#203946',d);
+        box(x+.42,.62,face+side*.04,.07,.32,.06,'#ccd7da',d);
+        for(let i=0;i<3;i++){
+          box(x-.21+i*.21,1.61,face+side*.075,.12,.17,.025,'#b6cbd2',d);
+          edge([x-.49,.32+i*.09,face+side*.04],[x+.49,.32+i*.09,face+side*.04],'#3b525e',.037,d);
+        }
+      }
+    }
+    function conversion(z,d,on){
+      const accent=on?tones[d.lane]:inactive;
+      pad(13.62,z,2.76,1.9);
+      for(const x of [13,14.24]){
+        box(x,.08,z,1.2,2.28,1.52,'#627b87',d);
+        for(const side of [-1,1]){
+          const face=z+side*.78;
+          box(x,.18,face,1.09,2.07,.04,'#233d4b',d);
+          for(let i=0;i<5;i++){
+            const ht=.26+i*.36;
+            box(x,ht,face+side*.04,.95,.28,.05,'#465f6b',d);
+            box(x-.31,ht+.12,face+side*.08,.15,.05,.04,accent,d);
+          }
+        }
+      }
     }
     function rack(x,z,d){
-      box(x,.1,z,1.48,2.55,1.68,'#49616e',d);
-      box(x,.22,z+.85,1.28,2.26,.07,'#223541',d);
-      for(let i=0;i<6;i++){box(x,.4+i*.32,z+.9,1.06,.17,.05,'#3d5562',d);box(x-.33,.44+i*.32,z+.934,.16,.055,.03,'#75c1ac',d);}
+      box(x,.1,z,1.48,2.55,1.68,'#354d5d',d);
+      for(const side of [-1,1]){
+        const face=z+side*.85;
+        box(x,.22,face,1.28,2.26,.07,'#111f2b',d);
+        for(let i=0;i<8;i++){
+          const slot=.33+i*.26;
+          box(x,slot,face+side*.055,1.06,.19,.05,'#496475',d);
+          edge([x-.42,slot+.09,face+side*.09],[x+.19,slot+.09,face+side*.09],'#193243',.065,d);
+          edge([x+.29,slot+.09,face+side*.09],[x+.39,slot+.09,face+side*.09],'#8be9c5',.06,d);
+        }
+      }
     }
     function airSpan(a,b){
       const pts=[];for(let i=0;i<=12;i++){const f=i/12,p=lerp3(a,b,f);p[1]-=.89*Math.sin(Math.PI*f);pts.push(p);}return pts;
@@ -133,23 +183,28 @@
         linesById.set(pointId(c),pts);wire(pts,c,lane,online&&capacity>0,serving?null:shade(tones[lane],.72));
         anchors[pointId(c)]=pts[7];pins.push({p:pts[7],text:lane+' · 回 '+c.index,short:lane+' 回'+c.index,d:c,score:6,on:online});
       }
+      if(t){
+        post(-2.7,z,2.56,t,'#748c99');post(6.9,z,1.66,t,'#748c99');
+      }
       for(const u of visibleUnits){
         const online=u===at||r.transformerOn!==false,x=tx(u),zz=tz(u),[hv,lv]=transformer(x,zz,u,online);
-        const h=[[-4.3,2.65,z],[-2.7,2.65,z],[-2.7,2.65,zz-.35],[hv[0],2.65,zz-.35],hv];
-        const cross=[hv,[hv[0],1.75,zz-.35],[lv[0],1.75,zz-.35],lv];
-        const low=[lv,[4.7,lv[1],zz-.35],[4.7,1.7,zz-.35],[4.7,1.7,z],[6.9,1.7,z],[6.9,2.18,z],[10.7,2.18,z]];
-        wire(h,u,lane,online&&capacity>0);linePath(cross,online?tones[lane]:inactive,.10,u,true);wire(low,u,lane,online&&capacity>0);
+        const h=[[-4.3,2.65,z],[-2.7,2.65,z],[-2.7,hv[1],hv[2]],hv];
+        const cross=[hv,[hv[0],1.75,hv[2]],[lv[0],1.75,lv[2]],lv];
+        const low=[lv,[4.7,lv[1],lv[2]],[4.7,1.7,lv[2]],[4.7,1.7,z],[6.9,1.7,z],[6.9,2.18,z],[10.7,2.18,z]];
+        wire(h,u,lane,online&&capacity>0);linePath(cross,online&&capacity>0?tones[lane]:inactive,.10,u,true);wire(low,u,lane,online&&capacity>0);
         unitsById.set(pointId(u),{h,cross,low});anchors[pointId(u)]=[x,2.9,zz];
         pins.push({p:[x,3.0,zz],text:lane+' · T'+u.index,short:'T'+u.index,d:u,score:7,on:online});
       }
-      switchgear(11.15,z,end);
+      switchgear(11.15,z,end);conversion(z,end,capacity>0);
       const railZ=sign*1.92,inletZ=sign*.855;
-      const hall=[[10.7,2.18,z],[11.15,2.18,z],[11.15,2.42,z],[12.0,2.42,z],[12.0,3.28,railZ],[16.2,3.28,railZ],[16.2,3.28,inletZ],[16.2,2.08,inletZ]];
+      const convert=[[10.7,2.18,z],[11.15,2.18,z],[11.15,2.56,z],[13,2.56,z],[13,2.24,z],[14.24,2.24,z]];
+      const hall=[convert.at(-1),[14.24,3.28,z],[14.24,3.28,railZ],[16.2,3.28,railZ],[16.2,3.28,inletZ],[16.2,2.08,inletZ]];
+      wire(convert,end,lane,capacity>0);
       wire(hall,end,lane,capacity>0);
-      const bus=hall[5];linePath([bus,[22.35,bus[1],bus[2]]],capacity>0?tones[lane]:inactive,.14,end,capacity<=0);
+      const bus=hall[3];linePath([bus,[22.35,bus[1],bus[2]]],capacity>0?tones[lane]:inactive,.14,end,capacity<=0);
       for(let i=0;i<4;i++){
         const x=16.2+i*2.05;
-        box(x,1.96,inletZ,.28,.22,.11,capacity>0?tones[lane]:inactive,end);
+        box(x,1.96,inletZ,.28,.22,.22,capacity>0?tones[lane]:inactive,end);
         if(i)linePath([[x,3.28,railZ],[x,3.28,inletZ],[x,2.08,inletZ]],capacity>0?tones[lane]:inactive,.11,end,capacity<=0);
       }
       for(const x of [13.6,22.6])post(x,railZ,3.15,end,'#68818a');
@@ -158,13 +213,13 @@
       const inPts=chosenCircuit?linesById.get(pointId(chosenCircuit)):[],unit=chosenTx?unitsById.get(pointId(chosenTx)):null;
       const sections=[];if(inPts?.length){sections.push({key:'source',path:makePath(inPts.slice(0,2))},{key:'circuit',path:makePath(inPts.slice(1))});}
       if(unit&&sections.length){sections.push({key:'transformer',path:makePath(unit.h.concat(unit.cross.slice(1)))},{key:'distribution',path:makePath(unit.low)});}
-      if(unit&&sections.length)sections.push({key:'hall',path:makePath(hall)});
+      if(unit&&sections.length&&capacity>0)sections.push({key:'conversion',path:makePath(convert)},{key:'hall',path:makePath(hall)});
       trip[lane]={sections,circuit:chosenCircuit,transformer:chosenTx,source:groups.get(chosenCircuit?.linkId),capacity,serving,servedMW:r.servedMW};
     }
     return {faces,lines,runs,pins,anchors,trip};
   }
   const tag=(name,cls,txt)=>{const e=document.createElement(name);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
-  const duration={source:2000,circuit:3650,transformer:3000,distribution:2850,hall:2400};
+  const duration={source:2000,circuit:3650,transformer:3000,distribution:2850,conversion:3000,hall:2400};
   function mount(host,callbacks={}){
     const root=tag('section','gps-scene'),view=tag('div','gps-view'),canvas=tag('canvas'),legend=tag('div','gps-legend');
     root.setAttribute('aria-label','场址供电方案三维巡视');canvas.tabIndex=0;canvas.setAttribute('aria-label','拟建供电线路三维视图，拖动旋转，滚轮缩放，点选回路或主变');
@@ -195,23 +250,38 @@
       lastCaption=sig;root.dataset.gpsStep=key;title.textContent=heading;text.textContent=body;
       callbacks.onStep?.({key,title:heading,text:body,progress:sum?elapsed/sum:0,playing});
     }
-    function powerText(r){return '当前可带 '+num(r?.capacityMW)+' MW，分担 '+num(r?.servedMW)+' MW。';}
+    function powerText(r){return '本路可带 IT '+num(r?.capacityMW)+' MW，当前承担 '+num(r?.servedMW)+' MW。';}
     function words(key){
       const plan=activeTrip(),r=model.routes[lane],source=plan.source?.name||'方案源端';
       const circuit=plan.circuit?'回 '+plan.circuit.index:'拟建回路';
       if(key==='source')return [source,'从方案的 '+lane+' 路'+circuit+' 出发，前往'+(model.siteLabel||'所选场址')+'。'];
-      if(key==='circuit')return [lane+' 路 · '+circuit,'镜头正沿画出的拟建回路前进。'+(Number.isFinite(plan.source?.distanceKm)?'源端与场址的直线距离约 '+num(plan.source.distanceKm)+' km。':'')];
-      if(key==='transformer')return ['自建主变 T'+plan.transformer?.index,'这台自建主变把进线电压变到园区配电侧，随后沿 '+lane+' 路向机房送电。'];
-      if(key==='distribution')return [lane+' 路园区馈线','由自建站低压侧沿园区馈线，到达机房 '+lane+' 路配电柜。'];
+      if(key==='circuit')return [lane+' 路 · '+circuit,'拟按 '+num(model.station.highKV)+' kV 接入，每回假设可用 '+num(model.circuitMW)+' MW。'+(Number.isFinite(plan.source?.distanceKm)?'距场址直线 '+num(plan.source.distanceKm)+' km。':'')];
+      if(key==='transformer')return ['自建主变 T'+plan.transformer?.index,num(model.station.highKV)+' kV 降至 '+num(model.station.lowKV)+' kV。单台 '+num(model.station.unitMVA)+' MVA，按功率因数 '+num(model.powerFactor)+' 折算 '+num(model.station.unitMVA*model.powerFactor)+' MW。'];
+      if(key==='distribution')return [lane+' 路园区馈线',num(model.station.lowKV)+' kV 侧向园区配电。按 PUE '+num(model.pue)+'，本路承担的 IT 和配套负荷合计约 '+num(r.servedMW*model.pue)+' MW。'];
+      if(key==='conversion'){
+        const method={
+          '交流 UPS':'经配电变压器降压后，UPS 向机房交流母线输出稳压电源。',
+          'SST 800V 直流':'SST 对交流输入进行隔离变换，建立 800 V 直流母线。',
+          '800V 直流':'配电变压器降压后，经集中整流建立 800 V 直流母线。',
+          '集中式 HVDC':'配电变压器降压后，由集中整流柜向机房直流母线供电。'
+        };
+        return [lane+' 路 · '+model.architecture,method[model.architecture]+' 这里以一组设备代表本路变配电。'];
+      }
       return ['机房 '+lane+' 路','配电柜经本路母线送入双电源机柜的 '+lane+' 路输入端。'+powerText(r)];
     }
     function operatingText(){
       if(!model)return '';const p=model.routes;
-      return 'A 路可带 '+num(p.A?.capacityMW)+' MW，B 路可带 '+num(p.B?.capacityMW)+' MW。';
+      return '可带 IT 负荷为 A 路 '+num(p.A?.capacityMW)+' MW，B 路 '+num(p.B?.capacityMW)+' MW。';
     }
     function overviewText(){
       if(!model)return;
+      if(model.fault?.kind==='source'){
+        const source=model.groups.find(s=>s.id===model.fault.sourceId);
+        say('overview',source.name+' · 整站退出',source.circuits+' 回拟建进线同时退出。'+operatingText());
+        return;
+      }
       const exits=[];for(const arm of lanes){const r=model.routes[arm];
+        if(!r.roomOn)exits.push('机房 '+arm+' 路末端无可用容量。');
         if(r?.circuit&&r.circuitOn===false)exits.push(arm+' 路第 '+r.circuit.index+' 回已退出。');
         if(r?.transformer&&r.transformerOn===false)exits.push('自建主变 T'+r.transformer.index+' 已退出。');
       }
@@ -224,7 +294,7 @@
       if(d.kind==='circuit'){heading=d.lane+' 路 · 拟建回路 '+d.index;body=(world.trip[d.lane]?.source?.id===d.linkId?world.trip[d.lane].source.name:(model.groups||[]).find(s=>s.id===d.linkId)?.name)||'方案源端';
         body+='。'+(r.circuit?.linkId===d.linkId&&r.circuit?.index===d.index&&r.circuitOn===false?'这回拟建线路已退出。':'这回拟建线路接入园区自建站。');}
       if(d.kind==='transformer'){heading='自建主变 T'+d.index;body=r.transformer?.index===d.index&&r.transformerOn===false?'该台自建主变已退出。':'该台自建主变分配至 '+d.lane+' 路。';}
-      if(d.kind==='room'){heading='机房 '+d.lane+' 路';body='园区馈线进入机房配电柜。';}
+      if(d.kind==='room'){heading='机房 '+d.lane+' 路';body=r.roomOn?'园区馈线经'+model.architecture+'系统向机柜配电。':'本路机房末端无可用容量。';}
       say('inspect',heading,body+' '+operatingText());schedule();
     }
     function setPlaying(v){
@@ -325,10 +395,10 @@
       for(const {pin,here} of ranked){
         const p=project(pin.p),el=pin.el,label=w<550?pin.short:pin.text;
         if(el.textContent!==label)el.textContent=label;
-        const bw=Math.min(w<550?109:139,Math.max(36,Array.from(label).reduce((v,c)=>v+(/[^\x00-\x7F]/.test(c)?12:7),14))),bh=25;
+        const bw=Math.min(w<550?109:139,Math.max(40,Array.from(label).reduce((v,c)=>v+(/[^\x00-\x7F]/.test(c)?13:8),18))),bh=30;
         const x=clamp(p.x,bw/2+3,w-bw/2-3),y=p.y-5;
         const rect=[x-bw/2-2,y-bh-2,x+bw/2+2,y+2];
-        el.hidden=p.x<0||p.x>w||y<51||y>h-4||shown.some(a=>!(rect[0]>a[2]||rect[2]<a[0]||rect[1]>a[3]||rect[3]<a[1]));
+        el.hidden=p.x<0||p.x>w||y<bh+39||y>h-4||shown.some(a=>!(rect[0]>a[2]||rect[2]<a[0]||rect[1]>a[3]||rect[3]<a[1]));
         if(!el.hidden){shown.push(rect);el.style.left=x+'px';el.style.top=y+'px';el.setAttribute('aria-pressed',String(here));}
       }
     }
@@ -346,7 +416,8 @@
           const percentage=Math.round(elapsed/sum*100);if(lastProgress!==percentage){amount.style.width=percentage+'%';lastProgress=percentage;}
         }
         if(playing&&elapsed>=sum){setPlaying(false);const complete=steps().at(-1)?.key==='hall';
-          say('complete',complete?'已到达机房 '+lane+' 路':'巡视到达中断位置',complete?powerText(model.routes[lane]):'此处缺少投入的自建主变，剩余线路无法把电送入本路机房。');}
+          const reason=activeTrip().transformer?'本路没有可用的端到端容量，请核对各环节及停运状态。':'本路缺少投入的自建主变，无法向机房送电。';
+          say('complete',complete?'已到达机房 '+lane+' 路':'巡视到达中断位置',complete?powerText(model.routes[lane]):reason);}
       }
       const factor=prefs.matches?1:1-Math.exp(-Math.max(dt,4)/105);
       look=lerp3(look,desired,factor);zoom=mix(zoom,desiredZoom,factor);draw(marker);

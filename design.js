@@ -222,7 +222,7 @@
       key + '" aria-label="' + label + (unit ? '（' + unit + '）' : '') + '"><span>' + unit + '</span></span></label>';
   }
 
-  function mount(container, {getConfig, onChange, getLocation}) {
+  function mount(container, {getConfig, onChange, getLocation, getProject}) {
     const metrics = [
       ['facility', '设施设计功率', 'MW'],
       ['racks', '所需机柜', '柜'],
@@ -240,7 +240,10 @@
         '<label class="gd-field"><span>' + label + '</span><select data-select="' + key + '">' + options.map(v => '<option>' + v + '</option>').join('') + '</select></label>').join('') +
       '</div></section><section class="gd-card gd-system"><div class="gd-cardhead"><h2>系统拓扑</h2><div class="gd-tabs" aria-label="拓扑视图"><button type="button" data-view="power" aria-pressed="true">供配电</button><button type="button" data-view="cooling" aria-pressed="false">制冷</button></div></div>' +
       '<div class="gd-blueprint"><div class="gd-diagram-heading"><span data-schematic></span><span>方案示意</span></div><canvas role="img"></canvas></div>' +
-      '<dl class="gd-details"><div><dt>设计 IT 功率</dt><dd><span data-out="it"></span> MW</dd></div><div><dt>附属设施设计功率</dt><dd><span data-out="overhead"></span> MW</dd></div><div><dt>年平均设施功率</dt><dd><span data-out="average"></span> MW</dd></div></dl></section></div>' +
+      '<dl class="gd-details"><div><dt>设计 IT 功率</dt><dd><span data-out="it"></span> MW</dd></div><div><dt>附属设施设计功率</dt><dd><span data-out="overhead"></span> MW</dd></div><div><dt>年平均设施功率</dt><dd><span data-out="average"></span> MW</dd></div></dl>' +
+      '<div class="gd-twin-links"><a href="#twin/room">查看机房剖视</a><a data-tour-link href="#twin/tour">供电巡视</a></div></section></div>' +
+      '<section class="gd-card gd-intake"><div class="gd-cardhead"><h2>外电与负荷匹配</h2><div class="gd-twin-links"><a href="#twin/grid">选站接入</a><a href="#twin/substation/plan">停运校核</a></div></div>' +
+      '<div data-intake-meters></div><p data-intake-note></p></section>'+
       '<div class="gd-columns gd-lower"><section class="gd-card gd-energy"><div class="gd-cardhead"><h2>年度绿电目标</h2><span class="gd-note">按全年电量折算</span></div><div class="gd-energy-total"><span data-out="greenEnergy"></span><small>GWh</small></div>' +
       '<div class="gd-meter" aria-hidden="true"><i></i></div><div class="gd-legend"><span><i></i>绿电目标 <b data-out="green"></b>%</span><span><i></i>其余电量 <b data-out="rest"></b>%</span></div></section>' +
       '<section class="gd-card gd-method"><div class="gd-cardhead"><h2>测算口径</h2></div><p>设施设计功率 = 设计 IT 功率 × PUE。年用电量按设施设计功率、IT 年平均负载率及 8,760 小时折算，按输入的到户平均电价计费。</p>' +
@@ -261,14 +264,43 @@
       const kind = cooling ? lastConfig.cooling : lastConfig.architecture;
       currentPaths = paths[kind] || Object.values(paths)[0];
       root.querySelector('[data-schematic]').textContent = kind;
+      const tourLink=root.querySelector('[data-tour-link]');
+      tourLink.href=cooling?'#twin/cooling-tour':'#twin/tour';
+      tourLink.textContent=cooling?'冷却巡视':'供电巡视';
       canvas.setAttribute('aria-label', kind + '路径：' + currentPaths.map(n => n[1]).join(' → '));
       drawTopology(canvas, currentPaths, cooling);
       for (const button of root.querySelectorAll('[data-view]')) {
         button.setAttribute('aria-pressed', String(button.dataset.view === view));
       }
     }
+    function showIntake(config,invalid,facility){
+      const meters=root.querySelector('[data-intake-meters]');
+      const note=root.querySelector('[data-intake-note]');
+      meters.replaceChildren();
+      const project=getProject?.();
+      if(invalid){note.textContent='请先修正设计参数。';return;}
+      if(!project?.gridConnection?.links.length){
+        note.textContent='按设计 PUE '+format(config.pue,3)+' 估算，外电需求为 '+format(facility,3)+' MW。选择公网站并填写拟接回数后，可比较每路供电能力与 IT 需求。';
+        return;
+      }
+      const plan=GridConnection.evaluate({...project,config});
+      const label=plan.loadMW===config.it?'设计 IT':'自定义校核 IT';
+      note.textContent=label+' '+format(plan.loadMW,3)+' MW，对应外电需求 '+format(plan.requiredFacilityMW,3)+' MW。'+plan.verdict.title+'。';
+      for(const [name,value] of [['A 路',plan.paths.A.capacityMW],['B 路',plan.paths.B.capacityMW],
+        ['单回或单台退出最低值',plan.worstOutage.capacityMW],['单站退出最低值',plan.worstSourceLoss.capacityMW]]){
+        const row=document.createElement('div'),caption=document.createElement('span');
+        const meter=document.createElement('progress'),reading=document.createElement('strong');
+        caption.textContent=name;
+        meter.max=plan.loadMW;meter.value=Math.min(plan.loadMW,value);
+        meter.setAttribute('aria-label',name+'可带 IT 与校核负荷之比');
+        meter.dataset.deficit=String(value<plan.loadMW*(1-8*Number.EPSILON));
+        reading.textContent=format(value,3)+' MW IT';
+        row.append(caption,meter,reading);meters.append(row);
+      }
+    }
     function output(config, invalid) {
       const results = { ...calculate(config), it: config.it, green: config.green, rest: 100 - config.green };
+      showIntake(config,invalid,results.facility);
       for (const el of outputs) {
         const k = el.dataset.out;
         el.textContent = invalid ? '—' : format(results[k], k === 'cost' ? 4 : 2);
